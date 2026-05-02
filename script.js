@@ -1,10 +1,10 @@
-/* Lintel — estate agency platform
+/* Estora — estate agency platform
    Single-page app — sales, lettings, buyers, diary, auto-matching, activity reviews.
    Persists to localStorage.
 */
 
 // ---------- Storage ----------
-const STORAGE_KEY = 'lintel-estate-platform-v1';
+const STORAGE_KEY = 'estora-estate-platform-v1';
 
 const defaultState = () => ({
   properties: [],
