@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inbox Filter — Filament</title>
+  <meta name="description" content="Triage Instagram and social DMs. Auto-classify spam, collaboration requests, client inquiries and personal messages." />
+  <meta name="theme-color" content="#1f160d" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Cinzel:wght@300;400;500&family=Jost:wght@200;300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="dm-filter.css" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 4 C 14 12, 14 20, 16 28 M 8 16 C 12 14, 20 14, 24 16' fill='none' stroke='%231f160d' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <h1>Inbox Filter</h1>
+        <p class="sub">Spam, collab requests &amp; real messages — sorted at a glance.</p>
+      </div>
+      <a href="index.html" class="home-link">← Filament site</a>
+    </header>
+
+    <p class="notice">
+      <strong>How this works.</strong> Instagram doesn't allow third-party apps to delete DMs without
+      approved Business API access. So this tool is a <strong>triage dashboard</strong>: import your DMs
+      (paste JSON / CSV, upload a file, or use the sample), and it automatically sorts each one into
+      <em>Spam</em>, <em>Collab</em>, <em>Inquiry</em> or <em>Personal</em> with reasons. Mark spam
+      for deletion, then export a clean list — or use the to-delete list as your worklist when you
+      open Instagram.
+    </p>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <button class="btn" id="btn-toggle-import" type="button">Import data</button>
+      <button class="btn btn-ghost" id="btn-sample" type="button">Load sample</button>
+
+      <div class="group">
+        <label for="search" class="inline">Search</label>
+        <input id="search" type="search" placeholder="name, handle, text…" />
+      </div>
+
+      <div class="group">
+        <label for="toneFilter" class="inline">Tone</label>
+        <select id="toneFilter">
+          <option value="">any</option>
+          <option value="friendly">friendly</option>
+          <option value="professional">professional</option>
+          <option value="pushy">pushy</option>
+          <option value="casual">casual</option>
+          <option value="neutral">neutral</option>
+        </select>
+      </div>
+
+      <label class="inline"><input type="checkbox" id="showDeleted" /> show deletion-marked</label>
+
+      <span style="flex: 1"></span>
+
+      <button class="btn btn-danger" id="btn-mark-spam" type="button">Mark all spam for deletion</button>
+      <button class="btn btn-ghost" id="btn-export" type="button">Export clean inbox</button>
+      <button class="btn btn-ghost" id="btn-export-delete" type="button">Export delete list</button>
+      <button class="btn btn-ghost" id="btn-clear-deleted" type="button">Remove marked</button>
+      <button class="btn btn-ghost" id="btn-clear" type="button">Clear all</button>
+    </div>
+
+    <!-- Import panel -->
+    <div class="import-panel" id="importPanel">
+      <p class="help">
+        Paste a JSON array of message objects, or a CSV with a header row. Recognised fields:
+        <code>username</code>, <code>name</code>, <code>text</code>, <code>bio</code>,
+        <code>followers</code>, <code>following</code>, <code>mutualFollowers</code>,
+        <code>hasProfilePic</code>, <code>accountAgeDays</code>, <code>timestamp</code>.
+        Only <code>text</code> is required — the more you provide, the better the classification.
+      </p>
+      <textarea id="importText" placeholder='[{"username":"foo","text":"hi! want to collab?","followers":1200,"mutualFollowers":3}]'></textarea>
+      <div class="row">
+        <button class="btn" id="btn-import" type="button">Import pasted data</button>
+        <label class="btn btn-ghost" for="btn-import-file">Upload JSON / CSV</label>
+        <input id="btn-import-file" type="file" accept=".json,.csv,application/json,text/csv" hidden />
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats" id="stats"></div>
+
+    <!-- Board -->
+    <section class="board" id="board" aria-label="Triaged messages"></section>
+
+    <footer class="foot">
+      Filament — Inbox Filter · all data stays in your browser (localStorage)
+    </footer>
+  </main>
+
+  <div class="flash" id="flash" role="status" aria-live="polite"></div>
+
+  <script src="dm-filter.js"></script>
+</body>
+</html>
