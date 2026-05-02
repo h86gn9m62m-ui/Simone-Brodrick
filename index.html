@@ -1,569 +1,68 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Filament — Bespoke Fine Line Tattoo Designs</title>
-  <meta name="description" content="Filament is a fine line tattoo atelier. Bespoke, hand-drawn delicate designs — mantras, botanicals, bands. Made to order, never repeated." />
-  <meta name="theme-color" content="#1f160d" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Cinzel:wght@300;400;500&family=Jost:wght@200;300;400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 4 C 14 12, 14 20, 16 28 M 8 16 C 12 14, 20 14, 24 16' fill='none' stroke='%231f160d' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lintel — estate agency platform</title>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <!-- Loader -->
-  <div class="loader" id="loader" aria-hidden="true">
-    <div class="loader-mark">
-      <svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="0.6" stroke-linecap="round">
-        <path class="loader-line" d="M40 8 C 36 26 36 54 40 72" />
-        <path class="loader-line loader-line-2" d="M16 40 C 28 36 52 36 64 40" />
-        <circle class="loader-dot" cx="40" cy="40" r="1.5" fill="currentColor" stroke="none" />
-      </svg>
+<div id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">L</div>
+      <div>
+        <div class="brand-name">Lintel</div>
+        <div class="brand-sub">Estate platform</div>
+      </div>
     </div>
-    <p class="loader-name">Filament</p>
-  </div>
-
-  <!-- Custom cursor -->
-  <div class="cursor" id="cursor" aria-hidden="true"></div>
-  <div class="cursor-ring" id="cursorRing" aria-hidden="true"></div>
-
-  <!-- Scroll progress -->
-  <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
-
-  <!-- Announcement bar -->
-  <div class="announce">
-    <span>Now accepting May commissions · 7–10 day turnaround · Drawn in the UK, sent worldwide</span>
-  </div>
-
-  <!-- Nav -->
-  <header class="nav" id="nav">
-    <a href="#top" class="nav-logo">
-      <span class="nav-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0.8" stroke-linecap="round">
-          <path d="M12 3 C 11 9 11 15 12 21" />
-          <path d="M5 12 C 9 11 15 11 19 12" />
-          <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
-        </svg>
-      </span>
-      <span class="nav-wordmark">Filament</span>
-    </a>
-
-    <nav aria-label="Primary">
-      <ul class="nav-links" id="navLinks">
-        <li><a href="#work">Work</a></li>
-        <li><a href="#pricing">Pricing</a></li>
-        <li><a href="#process">Process</a></li>
-        <li><a href="#faq">FAQ</a></li>
-        <li><a href="#commission" class="nav-cta">Commission</a></li>
-      </ul>
+    <nav class="nav">
+      <button class="nav-item active" data-view="dashboard"><span class="ico">▦</span> Dashboard</button>
+      <button class="nav-item" data-view="diary"><span class="ico">▤</span> Diary</button>
+      <div class="nav-group">Properties</div>
+      <button class="nav-item" data-view="properties" data-status="live"><span class="dot dot-live"></span> Live</button>
+      <button class="nav-item" data-view="properties" data-status="sold"><span class="dot dot-sold"></span> Sold</button>
+      <button class="nav-item" data-view="properties" data-status="for-rent"><span class="dot dot-rent"></span> For Rent</button>
+      <button class="nav-item" data-view="properties" data-status="let"><span class="dot dot-let"></span> Let</button>
+      <div class="nav-group">Contacts</div>
+      <button class="nav-item" data-view="buyers"><span class="ico">▢</span> Registered Buyers</button>
+      <button class="nav-item" data-view="appointments"><span class="ico">▥</span> Appointments</button>
+      <button class="nav-item" data-view="reviews"><span class="ico">▲</span> Property Reviews</button>
     </nav>
-
-    <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="navLinks" aria-label="Toggle menu">
-      <span></span><span></span>
-    </button>
-  </header>
-
-  <main id="top">
-    <!-- Hero -->
-    <section class="hero">
-      <div class="hero-inner">
-        <div class="hero-copy">
-          <p class="eyebrow reveal">Bespoke Fine Line Atelier · Est. quietly</p>
-          <h1 class="hero-title reveal">
-            Drawn
-            <em>thin,</em>
-            worn
-            <em>forever.</em>
-          </h1>
-          <p class="hero-lede reveal">
-            Filament is a fine-line tattoo design studio. Each piece is hand-drawn
-            once, for one person — never resold, never repeated. We design;
-            you choose the artist.
-          </p>
-          <div class="hero-cta reveal">
-            <a href="#commission" class="btn btn-primary" data-magnetic>Commission a design</a>
-            <a href="#work" class="btn-link">View the work <span aria-hidden="true">&rarr;</span></a>
-          </div>
-          <ul class="hero-meta reveal">
-            <li><span>01</span>Hand-drawn</li>
-            <li><span>02</span>One-of-one</li>
-            <li><span>03</span>Print-ready files</li>
-          </ul>
-        </div>
-
-        <figure class="hero-art" aria-hidden="true">
-          <svg viewBox="0 0 460 620" fill="none" stroke="currentColor" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round">
-            <!-- main stem -->
-            <path d="M230 600 C 226 520 232 430 224 340 C 218 260 218 180 230 100" />
-            <!-- crown circle -->
-            <circle cx="230" cy="86" r="34" stroke-width="0.6" />
-            <circle cx="230" cy="86" r="22" stroke-width="0.5" />
-            <circle cx="230" cy="86" r="10" stroke-width="0.5" />
-            <!-- petals -->
-            <g stroke-width="0.55">
-              <ellipse cx="230" cy="58" rx="3.5" ry="11" />
-              <ellipse cx="230" cy="58" rx="3.5" ry="11" transform="rotate(45 230 86)" />
-              <ellipse cx="230" cy="58" rx="3.5" ry="11" transform="rotate(90 230 86)" />
-              <ellipse cx="230" cy="58" rx="3.5" ry="11" transform="rotate(135 230 86)" />
-              <ellipse cx="230" cy="58" rx="3.5" ry="11" transform="rotate(180 230 86)" />
-              <ellipse cx="230" cy="58" rx="3.5" ry="11" transform="rotate(225 230 86)" />
-              <ellipse cx="230" cy="58" rx="3.5" ry="11" transform="rotate(270 230 86)" />
-              <ellipse cx="230" cy="58" rx="3.5" ry="11" transform="rotate(315 230 86)" />
-            </g>
-            <!-- left branches -->
-            <path d="M226 200 C 200 188 174 172 158 150" />
-            <path d="M158 150 C 148 138 142 124 144 110" />
-            <path d="M226 290 C 196 282 168 268 148 244" />
-            <path d="M148 244 C 138 230 134 216 138 200" />
-            <path d="M226 380 C 200 376 174 366 158 348" />
-            <path d="M158 348 C 150 336 146 322 152 308" />
-            <path d="M226 470 C 202 470 178 466 162 454" />
-            <!-- right branches -->
-            <path d="M230 240 C 256 232 280 216 294 196" />
-            <path d="M294 196 C 304 184 308 170 304 156" />
-            <path d="M228 330 C 254 326 280 314 296 294" />
-            <path d="M296 294 C 306 282 308 266 302 252" />
-            <path d="M228 420 C 256 416 280 406 296 388" />
-            <path d="M296 388 C 304 376 306 362 300 350" />
-            <path d="M228 510 C 254 506 276 498 290 484" />
-            <!-- leaves left -->
-            <path d="M192 178 C 180 166 174 150 184 136 C 192 152 196 168 192 178Z" stroke-width="0.5" />
-            <path d="M188 268 C 174 256 168 240 178 226 C 188 240 194 256 188 268Z" stroke-width="0.5" />
-            <path d="M192 360 C 180 348 174 332 184 318 C 192 332 196 348 192 360Z" stroke-width="0.5" />
-            <path d="M196 452 C 184 440 178 424 188 410 C 196 424 200 440 196 452Z" stroke-width="0.5" />
-            <!-- leaves right -->
-            <path d="M268 220 C 280 206 286 190 276 176 C 268 192 264 208 268 220Z" stroke-width="0.5" />
-            <path d="M270 312 C 282 300 288 282 278 268 C 270 282 266 298 270 312Z" stroke-width="0.5" />
-            <path d="M270 404 C 282 392 288 374 278 360 C 270 374 266 390 270 404Z" stroke-width="0.5" />
-            <path d="M268 492 C 280 480 286 466 276 452 C 268 466 264 478 268 492Z" stroke-width="0.5" />
-            <!-- punctuating dots -->
-            <circle cx="142" cy="108" r="1.1" fill="currentColor" stroke="none" />
-            <circle cx="306" cy="156" r="1.1" fill="currentColor" stroke="none" />
-            <circle cx="138" cy="200" r="1" fill="currentColor" stroke="none" />
-            <circle cx="304" cy="252" r="1" fill="currentColor" stroke="none" />
-            <circle cx="152" cy="306" r="1" fill="currentColor" stroke="none" />
-            <circle cx="302" cy="350" r="1" fill="currentColor" stroke="none" />
-            <circle cx="160" cy="452" r="1" fill="currentColor" stroke="none" />
-            <circle cx="290" cy="484" r="1" fill="currentColor" stroke="none" />
-            <!-- base -->
-            <path d="M214 600 L 246 600" stroke-width="0.5" />
-            <path d="M218 608 L 242 608" stroke-width="0.4" opacity="0.6" />
-            <path d="M222 616 L 238 616" stroke-width="0.4" opacity="0.4" />
-          </svg>
-        </figure>
-      </div>
-
-      <div class="hero-scroll" aria-hidden="true">
-        <span class="hero-scroll-line"></span>
-        <span class="hero-scroll-text">Scroll</span>
-      </div>
-    </section>
-
-    <!-- Marquee -->
-    <div class="marquee" aria-hidden="true">
-      <div class="marquee-track">
-        <span>Bespoke</span><span class="dot">·</span>
-        <span>Fine line</span><span class="dot">·</span>
-        <span>Drawn once</span><span class="dot">·</span>
-        <span>Never repeated</span><span class="dot">·</span>
-        <span>Made in the UK</span><span class="dot">·</span>
-        <span>Sent worldwide</span><span class="dot">·</span>
-        <span>Bespoke</span><span class="dot">·</span>
-        <span>Fine line</span><span class="dot">·</span>
-        <span>Drawn once</span><span class="dot">·</span>
-        <span>Never repeated</span><span class="dot">·</span>
-        <span>Made in the UK</span><span class="dot">·</span>
-        <span>Sent worldwide</span><span class="dot">·</span>
-      </div>
+    <div class="sidebar-footer">
+      <button id="seed-btn" class="btn btn-ghost">Load demo data</button>
+      <button id="reset-btn" class="btn btn-ghost danger">Reset all data</button>
     </div>
+  </aside>
 
-    <!-- Philosophy -->
-    <section class="philosophy">
-      <div class="philosophy-grid">
-        <p class="section-label reveal">The Atelier</p>
-        <div>
-          <p class="philosophy-body reveal">
-            Every design begins as a conversation — a feeling, a word, a memory.
-            <em>No flash. No templates.</em>
-            Just original artwork, drawn precisely for your skin.
-          </p>
-          <p class="philosophy-note reveal">
-            Filament is intentionally narrow: fine line and delicate work only.
-            Hairline weights, soft botanicals, single-line script, restrained
-            geometry. We don't take on bold, traditional, or colour pieces — but
-            we do the quiet work properly. Each commission is drawn from scratch
-            and never sold to anyone else.
-          </p>
-        </div>
+  <main class="main">
+    <header class="topbar">
+      <div class="search-wrap">
+        <input id="global-search" type="search" placeholder="Search properties, buyers, addresses…">
       </div>
-    </section>
-
-    <!-- Work -->
-    <section class="work" id="work">
-      <header class="section-head">
-        <p class="section-label reveal">Selected Work</p>
-        <h2 class="section-title reveal">A small archive of recent <em>commissions.</em></h2>
-        <p class="section-sub reveal">Tap any piece for a closer look. Every design is one-of-one and never redrawn.</p>
-      </header>
-
-      <div class="filters reveal" id="filters" role="tablist">
-        <button class="filter is-active" data-filter="all" role="tab" aria-selected="true">All</button>
-        <button class="filter" data-filter="mantra" role="tab">Mantras</button>
-        <button class="filter" data-filter="botanical" role="tab">Botanical</button>
-        <button class="filter" data-filter="celestial" role="tab">Celestial</button>
-        <button class="filter" data-filter="band" role="tab">Bands</button>
+      <div class="topbar-actions">
+        <button class="btn btn-primary" id="quick-add-property">+ Add property</button>
+        <button class="btn" id="quick-add-buyer">+ Register buyer</button>
+        <button class="btn" id="quick-add-appointment">+ Book appointment</button>
       </div>
+    </header>
 
-      <div class="gallery" id="gallery"></div>
-    </section>
-
-    <!-- Pricing -->
-    <section class="pricing" id="pricing">
-      <div class="pricing-watermark" aria-hidden="true">FILAMENT</div>
-
-      <header class="pricing-head">
-        <div>
-          <p class="section-label reveal">Pricing</p>
-          <h2 class="section-title reveal">Simple, fixed rates.<br /><em>No quotes for standard sizes.</em></h2>
-        </div>
-        <p class="pricing-aside reveal">Every commission includes original artwork delivered as both high-resolution PNG and print-ready PDF, ready for your tattoo artist.</p>
-      </header>
-
-      <div class="tiers">
-        <article class="tier reveal" data-prefill="Small">
-          <header class="tier-top">
-            <span class="tier-name">Small</span>
-            <span class="tier-price"><sup>£</sup>45</span>
-          </header>
-          <p class="tier-desc">Mantras, single words, tiny symbols and miniature motifs — typically up to 5 cm.</p>
-          <ul class="tier-list">
-            <li>Single-line script or minimal motif</li>
-            <li>One bespoke artwork file</li>
-            <li>One revision included</li>
-            <li>PNG &amp; print-ready PDF</li>
-          </ul>
-          <a href="#commission" class="tier-cta">Commission small <span aria-hidden="true">&rarr;</span></a>
-        </article>
-
-        <article class="tier tier-feature reveal" data-prefill="Medium">
-          <span class="tier-flag">Most chosen</span>
-          <header class="tier-top">
-            <span class="tier-name">Medium</span>
-            <span class="tier-price"><sup>£</sup>95</span>
-          </header>
-          <p class="tier-desc">Botanical compositions, celestial pieces, considered illustrations — typically 5–12 cm.</p>
-          <ul class="tier-list">
-            <li>Layered fine line composition</li>
-            <li>One bespoke artwork file</li>
-            <li>Two revisions included</li>
-            <li>PNG &amp; print-ready PDF</li>
-          </ul>
-          <a href="#commission" class="tier-cta">Commission medium <span aria-hidden="true">&rarr;</span></a>
-        </article>
-
-        <article class="tier reveal" data-prefill="Band">
-          <header class="tier-top">
-            <span class="tier-name">Band &amp; larger</span>
-            <span class="tier-price"><sup>£</sup>135</span>
-          </header>
-          <p class="tier-desc">Wrist or ankle bands, wrapping designs and longer compositions up to A5.</p>
-          <ul class="tier-list">
-            <li>Repeating fine line patterns</li>
-            <li>One bespoke artwork file</li>
-            <li>Two revisions included</li>
-            <li>Layered file on request</li>
-          </ul>
-          <a href="#commission" class="tier-cta">Commission band <span aria-hidden="true">&rarr;</span></a>
-        </article>
-      </div>
-
-      <aside class="pricing-enquiry reveal" data-prefill="Larger / bespoke quote">
-        <div>
-          <p class="enquiry-label">Larger projects</p>
-          <p class="enquiry-title">Back pieces, sleeves &amp; full compositions</p>
-          <p class="enquiry-desc">For more ambitious work, please send an enquiry — pricing is discussed case by case after we've understood the brief.</p>
-        </div>
-        <a href="#commission" class="btn btn-cream" data-magnetic>Send enquiry</a>
-      </aside>
-    </section>
-
-    <!-- Divider -->
-    <div class="divider" aria-hidden="true">
-      <span class="rule"></span>
-      <span class="mark">&#x2726;</span>
-      <span class="rule"></span>
-    </div>
-
-    <!-- Process -->
-    <section class="process" id="process">
-      <div class="process-sticky">
-        <p class="section-label reveal">How it works</p>
-        <h2 class="section-title reveal"><em>Four quiet</em><br />steps to your design.</h2>
-        <div class="process-art reveal" aria-hidden="true">
-          <svg viewBox="0 0 320 320" fill="none" stroke="currentColor" stroke-width="0.6" stroke-linecap="round">
-            <circle cx="160" cy="160" r="140" stroke-width="0.5" />
-            <circle cx="160" cy="160" r="108" stroke-width="0.4" opacity="0.6" />
-            <circle cx="160" cy="160" r="72" stroke-width="0.5" />
-            <circle cx="160" cy="160" r="3" fill="currentColor" stroke="none" />
-            <line x1="160" y1="14" x2="160" y2="36" />
-            <line x1="160" y1="284" x2="160" y2="306" />
-            <line x1="14" y1="160" x2="36" y2="160" />
-            <line x1="284" y1="160" x2="306" y2="160" />
-            <line x1="58" y1="58" x2="72" y2="72" stroke-width="0.4" />
-            <line x1="248" y1="248" x2="262" y2="262" stroke-width="0.4" />
-            <line x1="58" y1="262" x2="72" y2="248" stroke-width="0.4" />
-            <line x1="248" y1="72" x2="262" y2="58" stroke-width="0.4" />
-            <path d="M160 110 C 156 132 164 148 160 160" stroke-width="0.55" />
-            <path d="M138 138 C 148 124 156 116 160 110 C 164 116 172 124 182 138" stroke-width="0.55" />
-            <path d="M144 148 C 138 138 134 124 142 116 C 150 126 152 138 144 148Z" stroke-width="0.5" />
-            <path d="M176 148 C 182 138 186 124 178 116 C 170 126 168 138 176 148Z" stroke-width="0.5" />
-          </svg>
-        </div>
-      </div>
-
-      <ol class="steps">
-        <li class="step reveal">
-          <span class="step-no">01</span>
-          <h3 class="step-name">Brief</h3>
-          <p class="step-desc">Send the idea, the placement, and a sense of size. References and mood words are welcome — the more specific, the better.</p>
-        </li>
-        <li class="step reveal">
-          <span class="step-no">02</span>
-          <h3 class="step-name">Quote &amp; deposit</h3>
-          <p class="step-desc">Within two working days you'll receive a confirmation, a tier price, and a 50% deposit link. Your slot is held once paid.</p>
-        </li>
-        <li class="step reveal">
-          <span class="step-no">03</span>
-          <h3 class="step-name">Draw</h3>
-          <p class="step-desc">Your design is drawn by hand and refined digitally. First drafts are typically delivered within 7–10 days.</p>
-        </li>
-        <li class="step reveal">
-          <span class="step-no">04</span>
-          <h3 class="step-name">Refine &amp; deliver</h3>
-          <p class="step-desc">Tweak through the included revision rounds. Final artwork arrives as PNG and print-ready PDF — yours to take to any artist.</p>
-        </li>
-      </ol>
-    </section>
-
-    <!-- Testimonials -->
-    <section class="testimonials">
-      <p class="section-label reveal">Kind words</p>
-      <div class="quotes">
-        <figure class="quote reveal">
-          <span class="stars" aria-hidden="true">★★★★★</span>
-          <blockquote>I sent a two-sentence brief and the design that came back was exactly what I'd been trying to describe to artists for three years.</blockquote>
-          <figcaption>Rosie M. · London</figcaption>
-        </figure>
-        <figure class="quote reveal">
-          <span class="stars" aria-hidden="true">★★★★★</span>
-          <blockquote>The delicacy of the linework is extraordinary. My artist couldn't believe how clean the file was to work from.</blockquote>
-          <figcaption>Jess T. · Edinburgh</figcaption>
-        </figure>
-        <figure class="quote reveal">
-          <span class="stars" aria-hidden="true">★★★★★</span>
-          <blockquote>The wrist band I commissioned is the most beautiful thing I own. Every person who sees it asks who drew it.</blockquote>
-          <figcaption>Alicia C. · Manchester</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- FAQ -->
-    <section class="faq" id="faq">
-      <header class="section-head">
-        <p class="section-label reveal">FAQ</p>
-        <h2 class="section-title reveal">Quiet answers to the <em>usual questions.</em></h2>
-      </header>
-
-      <div class="faq-list">
-        <details class="faq-item reveal">
-          <summary>Do you tattoo the design yourself?</summary>
-          <p>No. Filament is a design-only studio. You'll receive print-ready artwork to take to a tattoo artist of your choice — we're happy to send the file directly to them on request.</p>
-        </details>
-        <details class="faq-item reveal">
-          <summary>What styles do you draw?</summary>
-          <p>Fine line and delicate work only — single-line script, soft botanicals, minimal symbols, celestial pieces and bands. We don't take on bold, traditional, or colour work.</p>
-        </details>
-        <details class="faq-item reveal">
-          <summary>How long does a design take?</summary>
-          <p>Most commissions are delivered within 7–10 working days from brief approval. Larger pieces and busy periods may take a little longer; you'll be told upfront.</p>
-        </details>
-        <details class="faq-item reveal">
-          <summary>Can I request changes?</summary>
-          <p>Yes. One revision is included for Small commissions, two for Medium and Band. Further rounds can be added for a small additional fee.</p>
-        </details>
-        <details class="faq-item reveal">
-          <summary>Will my design be redrawn for someone else?</summary>
-          <p>Never. Every commission is one-of-one and stays that way. You own the right to wear the design exclusively.</p>
-        </details>
-        <details class="faq-item reveal">
-          <summary>Do you offer refunds?</summary>
-          <p>Deposits are non-refundable once drawing has begun, but if a design isn't right we'll keep refining within the included rounds until it is.</p>
-        </details>
-      </div>
-    </section>
-
-    <!-- Commission -->
-    <section class="commission" id="commission">
-      <header class="section-head">
-        <p class="section-label reveal">Commission</p>
-        <h2 class="section-title reveal">Begin your <em>design.</em></h2>
-        <p class="section-sub reveal">A few quiet details to get us started. We reply to every brief within two working days.</p>
-      </header>
-
-      <div class="commission-grid">
-        <aside class="commission-side reveal">
-          <p class="commission-side-label">Choose a size</p>
-          <div class="size-options" id="sizeOptions">
-            <label class="size-option is-selected">
-              <input type="radio" name="size" value="Small" checked />
-              <span class="size-name">Small</span>
-              <span class="size-detail">Mantra · script · miniature</span>
-              <span class="size-price">£45</span>
-            </label>
-            <label class="size-option">
-              <input type="radio" name="size" value="Medium" />
-              <span class="size-name">Medium</span>
-              <span class="size-detail">Botanical · motif · symbol</span>
-              <span class="size-price">£95</span>
-            </label>
-            <label class="size-option">
-              <input type="radio" name="size" value="Band">
-              <span class="size-name">Band &amp; larger</span>
-              <span class="size-detail">Wrap · longer composition</span>
-              <span class="size-price">£135</span>
-            </label>
-            <label class="size-option">
-              <input type="radio" name="size" value="Larger / bespoke quote" />
-              <span class="size-name">Larger</span>
-              <span class="size-detail">Back, sleeve, full piece</span>
-              <span class="size-price">Enquire</span>
-            </label>
-          </div>
-
-          <p class="commission-side-note">
-            Payment is taken as a 50% deposit once your brief is accepted.
-            Final artwork is released on completion.
-          </p>
-        </aside>
-
-        <form class="commission-form reveal" id="commissionForm" novalidate>
-          <div class="field-row">
-            <div class="field">
-              <label for="name">Name</label>
-              <input id="name" name="name" type="text" autocomplete="name" required />
-              <span class="field-error" data-for="name"></span>
-            </div>
-            <div class="field">
-              <label for="email">Email</label>
-              <input id="email" name="email" type="email" autocomplete="email" required />
-              <span class="field-error" data-for="email"></span>
-            </div>
-          </div>
-
-          <div class="field">
-            <label for="brief">Tell us about the piece</label>
-            <textarea id="brief" name="brief" rows="6" required placeholder="The motif, any words or mantras, the mood, references — anything that feels relevant."></textarea>
-            <span class="field-meta"><span id="briefCount">0</span> / 600</span>
-            <span class="field-error" data-for="brief"></span>
-          </div>
-
-          <div class="field-row">
-            <div class="field">
-              <label for="placement">Placement <span class="optional">(optional)</span></label>
-              <input id="placement" name="placement" type="text" placeholder="e.g. inner forearm, behind ear" />
-            </div>
-            <div class="field">
-              <label for="approxSize">Approx. size <span class="optional">(optional)</span></label>
-              <input id="approxSize" name="approxSize" type="text" placeholder="e.g. 4 cm wide" />
-            </div>
-          </div>
-
-          <div class="field">
-            <label for="references">References <span class="optional">(optional)</span></label>
-            <input id="references" name="references" type="text" placeholder="Links, artists, mood boards…" />
-          </div>
-
-          <label class="consent">
-            <input type="checkbox" id="consent" required />
-            <span>I understand designs are sold as artwork only and will be tattooed by an artist of my choice.</span>
-          </label>
-
-          <button type="submit" class="btn btn-primary btn-submit" data-magnetic>Send brief</button>
-
-          <p class="form-status" id="formStatus" role="status" aria-live="polite"></p>
-        </form>
-      </div>
-    </section>
+    <section id="view-root" class="view-root"></section>
   </main>
+</div>
 
-  <footer class="footer">
-    <div class="footer-top">
-      <div class="footer-brand">
-        <span class="footer-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0.8" stroke-linecap="round">
-            <path d="M12 3 C 11 9 11 15 12 21" />
-            <path d="M5 12 C 9 11 15 11 19 12" />
-            <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
-          </svg>
-        </span>
-        <span class="footer-wordmark">Filament</span>
-        <p class="footer-tag">Bespoke fine line tattoo designs.<br />Drawn in the UK, sent worldwide.</p>
-      </div>
-
-      <div class="footer-cols">
-        <div>
-          <p class="footer-heading">Studio</p>
-          <ul>
-            <li><a href="#work">Work</a></li>
-            <li><a href="#pricing">Pricing</a></li>
-            <li><a href="#process">Process</a></li>
-            <li><a href="#faq">FAQ</a></li>
-          </ul>
-        </div>
-        <div>
-          <p class="footer-heading">Important</p>
-          <ul>
-            <li>Designs only — no tattooing on premises</li>
-            <li>Digital files delivered by email</li>
-            <li>Artwork remains Filament's IP</li>
-            <li>One-of-one, never resold</li>
-          </ul>
-        </div>
-        <div>
-          <p class="footer-heading">Letters</p>
-          <p class="footer-newsletter-copy">Occasional notes — open commission windows, new work, nothing else.</p>
-          <form class="newsletter" id="newsletter">
-            <input type="email" placeholder="Email address" aria-label="Email for newsletter" required />
-            <button type="submit" aria-label="Subscribe">&rarr;</button>
-          </form>
-          <p class="newsletter-status" id="newsletterStatus" aria-live="polite"></p>
-        </div>
-      </div>
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="modal-title"></h3>
+      <button class="modal-close" id="modal-close">×</button>
     </div>
-
-    <div class="footer-base">
-      <span>&copy; <span id="year"></span> Filament Atelier</span>
-      <span>Design only · No tattooing</span>
-      <a href="#top" class="back-top">Back to top &uarr;</a>
-    </div>
-  </footer>
-
-  <!-- Lightbox -->
-  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Design preview">
-    <button class="lightbox-close" id="lightboxClose" aria-label="Close preview">&times;</button>
-    <button class="lightbox-nav lightbox-prev" id="lightboxPrev" aria-label="Previous design">&larr;</button>
-    <figure class="lightbox-figure">
-      <div class="lightbox-art" id="lightboxArt"></div>
-      <figcaption>
-        <span id="lightboxTitle"></span>
-        <span class="lightbox-cat" id="lightboxCat"></span>
-      </figcaption>
-    </figure>
-    <button class="lightbox-nav lightbox-next" id="lightboxNext" aria-label="Next design">&rarr;</button>
+    <div id="modal-body" class="modal-body"></div>
   </div>
+</div>
 
-  <script src="script.js"></script>
+<div id="toast" class="toast hidden"></div>
+
+<script src="script.js"></script>
 </body>
 </html>

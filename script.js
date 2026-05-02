@@ -1,655 +1,1346 @@
-/* =====================================================================
-   FILAMENT — bespoke fine line tattoo atelier
-   ===================================================================== */
+/* Lintel — estate agency platform
+   Single-page app — sales, lettings, buyers, diary, auto-matching, activity reviews.
+   Persists to localStorage.
+*/
 
-(() => {
-  'use strict';
+// ---------- Storage ----------
+const STORAGE_KEY = 'lintel-estate-platform-v1';
 
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const defaultState = () => ({
+  properties: [],
+  buyers: [],
+  appointments: [],
+  activity: [],   // {id, propertyId, kind, when, note}
+  reviews: [],    // {id, propertyId, dueDate, status, note, createdAt}
+  matchHistory: [], // {id, propertyId, buyerId, when, score}
+  settings: {
+    activityThresholds: { sales: 8, rent: 6 }, // min interactions/2-weeks
+    reviewIntervalDays: 28,
+  }
+});
 
-  /* ------------------------------------------------------------------
-     Gallery designs — each is a fine-line SVG drawn inline.
-     ------------------------------------------------------------------ */
-  const designs = [
-    {
-      title: 'Sois douce',
-      category: 'mantra',
-      categoryLabel: 'Mantra · Script',
-      svg: `
-        <svg viewBox="0 0 240 320" fill="none" stroke="currentColor" stroke-width="0.85" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M40 170 C 60 150 78 162 70 178 C 62 192 50 188 50 170 C 50 152 70 142 90 152 C 108 162 100 184 86 188" stroke-width="0.95"/>
-          <path d="M86 188 C 96 196 112 192 116 178 C 120 164 110 152 100 156"/>
-          <path d="M120 174 C 130 160 142 156 150 168 C 158 180 148 192 138 188 C 130 184 132 174 142 168"/>
-          <path d="M155 168 C 165 158 178 156 182 168 C 186 178 178 188 168 184"/>
-          <path d="M180 178 C 190 170 200 172 200 184 C 200 192 192 196 186 192"/>
-          <path d="M58 218 L 200 218" stroke-width="0.4" opacity="0.35"/>
-          <circle cx="120" cy="234" r="1" fill="currentColor" stroke="none"/>
-          <path d="M60 138 C 62 134 70 132 74 134" stroke-width="0.5"/>
-          <path d="M158 138 C 160 134 168 132 172 134" stroke-width="0.5"/>
-        </svg>`,
-    },
-    {
-      title: 'Olive sprig',
-      category: 'botanical',
-      categoryLabel: 'Botanical · Sprig',
-      svg: `
-        <svg viewBox="0 0 240 320" fill="none" stroke="currentColor" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M120 280 C 118 240 122 200 116 156 C 112 122 110 88 122 60"/>
-          <path d="M118 240 C 100 232 84 220 76 200" stroke-width="0.55"/>
-          <path d="M120 210 C 138 200 150 188 158 168" stroke-width="0.55"/>
-          <path d="M118 178 C 100 168 84 152 78 130" stroke-width="0.55"/>
-          <path d="M120 148 C 138 138 152 122 160 102" stroke-width="0.55"/>
-          <path d="M118 116 C 102 108 90 92 88 76" stroke-width="0.55"/>
-          <path d="M122 84 C 138 76 150 60 154 44" stroke-width="0.55"/>
-          <!-- leaves -->
-          <path d="M88 218 C 76 210 70 196 78 184 C 84 196 90 208 88 218Z" stroke-width="0.5"/>
-          <path d="M150 184 C 162 174 168 158 160 148 C 152 158 146 174 150 184Z" stroke-width="0.5"/>
-          <path d="M86 152 C 76 144 72 130 80 120 C 86 130 90 142 86 152Z" stroke-width="0.5"/>
-          <path d="M152 120 C 162 110 168 96 160 86 C 152 96 146 108 152 120Z" stroke-width="0.5"/>
-          <path d="M94 92 C 86 84 82 72 90 64 C 96 72 100 82 94 92Z" stroke-width="0.5"/>
-          <path d="M148 60 C 156 52 162 40 154 32 C 146 40 142 50 148 60Z" stroke-width="0.5"/>
-          <!-- olives -->
-          <ellipse cx="78" cy="200" rx="3" ry="4.5" stroke-width="0.5"/>
-          <ellipse cx="160" cy="168" rx="3" ry="4.5" stroke-width="0.5"/>
-          <ellipse cx="78" cy="130" rx="3" ry="4.5" stroke-width="0.5"/>
-          <!-- stem dots -->
-          <circle cx="120" cy="290" r="1.2" fill="currentColor" stroke="none"/>
-        </svg>`,
-    },
-    {
-      title: 'Sun & moon',
-      category: 'celestial',
-      categoryLabel: 'Celestial · Pair',
-      svg: `
-        <svg viewBox="0 0 240 320" fill="none" stroke="currentColor" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="120" y1="44" x2="120" y2="100" stroke-width="0.55"/>
-          <line x1="120" y1="220" x2="120" y2="278" stroke-width="0.55"/>
-          <circle cx="120" cy="130" r="34" stroke-width="0.7"/>
-          <path d="M96 196 C 96 174 106 158 120 154 C 134 158 144 174 144 196 C 144 218 134 234 120 238 C 106 234 96 218 96 196Z" stroke-width="0.7"/>
-          <path d="M108 194 C 108 176 113 162 120 158 C 127 162 132 176 132 194 C 132 212 127 226 120 230 C 113 226 108 212 108 194Z" stroke-width="0.55"/>
-          <!-- rays -->
-          <g stroke-width="0.5">
-            <line x1="120" y1="86" x2="120" y2="96"/>
-            <line x1="120" y1="166" x2="120" y2="156" />
-            <line x1="80" y1="130" x2="90" y2="130"/>
-            <line x1="160" y1="130" x2="150" y2="130"/>
-            <line x1="92" y1="102" x2="98" y2="108"/>
-            <line x1="148" y1="102" x2="142" y2="108"/>
-            <line x1="92" y1="158" x2="98" y2="152"/>
-            <line x1="148" y1="158" x2="142" y2="152"/>
-          </g>
-          <!-- dots -->
-          <circle cx="120" cy="58" r="1" fill="currentColor" stroke="none"/>
-          <circle cx="120" cy="72" r="0.8" fill="currentColor" stroke="none"/>
-          <circle cx="120" cy="262" r="1" fill="currentColor" stroke="none"/>
-          <circle cx="120" cy="248" r="0.8" fill="currentColor" stroke="none"/>
-          <circle cx="76" cy="200" r="0.9" fill="currentColor" stroke="none"/>
-          <circle cx="164" cy="200" r="0.9" fill="currentColor" stroke="none"/>
-          <circle cx="78" cy="226" r="0.7" fill="currentColor" stroke="none"/>
-          <circle cx="162" cy="226" r="0.7" fill="currentColor" stroke="none"/>
-        </svg>`,
-    },
-    {
-      title: 'Ankle band — wisteria',
-      category: 'band',
-      categoryLabel: 'Band · Botanical',
-      svg: `
-        <svg viewBox="0 0 240 320" fill="none" stroke="currentColor" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round">
-          <ellipse cx="120" cy="160" rx="92" ry="14" stroke-width="0.7"/>
-          <ellipse cx="120" cy="146" rx="92" ry="11" stroke-width="0.4" opacity="0.55"/>
-          <ellipse cx="120" cy="174" rx="92" ry="11" stroke-width="0.4" opacity="0.55"/>
-          <!-- repeating petals -->
-          ${[36, 70, 104, 138, 172, 206].map(x => `
-            <path d="M${x} 160 C ${x + 5} 150 ${x + 12} 148 ${x + 16} 156 C ${x + 18} 164 ${x + 12} 170 ${x + 6} 168 C ${x + 0} 166 ${x - 2} 158 ${x + 4} 156" stroke-width="0.55"/>
-            <circle cx="${x + 9}" cy="160" r="0.9" fill="currentColor" stroke="none"/>
-          `).join('')}
-        </svg>`,
-    },
-    {
-      title: 'Crescent & florals',
-      category: 'celestial',
-      categoryLabel: 'Celestial · Crescent',
-      svg: `
-        <svg viewBox="0 0 240 320" fill="none" stroke="currentColor" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M86 160 C 86 124 108 100 142 100 C 122 110 110 132 110 160 C 110 188 122 210 142 220 C 108 220 86 196 86 160Z" stroke-width="0.8"/>
-          <!-- floral inside arc -->
-          <path d="M138 152 C 142 144 152 144 154 152 C 156 160 148 166 142 162 C 138 158 138 154 138 152Z" stroke-width="0.5"/>
-          <circle cx="146" cy="156" r="1" fill="currentColor" stroke="none"/>
-          <path d="M148 168 C 150 178 152 188 148 196" stroke-width="0.45"/>
-          <path d="M148 168 C 156 172 162 178 162 184" stroke-width="0.45"/>
-          <path d="M148 168 C 140 172 134 178 134 184" stroke-width="0.45"/>
-          <!-- leaves -->
-          <path d="M156 184 C 162 178 168 174 174 178 C 170 184 164 188 156 184Z" stroke-width="0.45"/>
-          <path d="M140 184 C 134 178 128 174 122 178 C 126 184 132 188 140 184Z" stroke-width="0.45"/>
-          <!-- stars -->
-          <g stroke-width="0.4">
-            <path d="M64 90 L 64 102 M58 96 L 70 96"/>
-            <path d="M180 240 L 180 252 M174 246 L 186 246"/>
-            <path d="M174 80 L 174 88 M170 84 L 178 84"/>
-          </g>
-          <circle cx="64" cy="200" r="0.9" fill="currentColor" stroke="none"/>
-          <circle cx="190" cy="120" r="0.9" fill="currentColor" stroke="none"/>
-        </svg>`,
-    },
-    {
-      title: 'Stay soft',
-      category: 'mantra',
-      categoryLabel: 'Mantra · Script',
-      svg: `
-        <svg viewBox="0 0 240 320" fill="none" stroke="currentColor" stroke-width="0.85" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M44 168 C 56 154 70 152 76 162 C 80 172 70 178 62 174 C 54 170 60 158 72 158 C 88 158 96 172 88 184 C 80 196 64 192 60 184"/>
-          <path d="M96 178 C 102 168 112 162 120 168 C 128 174 124 184 116 184 C 108 184 110 174 118 172"/>
-          <path d="M132 168 C 142 158 154 156 158 168 C 162 178 152 188 144 184 C 138 182 138 174 144 170"/>
-          <path d="M168 168 C 178 158 190 156 196 166 C 200 174 192 184 182 182"/>
-          <!-- flourish -->
-          <path d="M40 210 C 70 222 110 218 138 210 C 168 200 196 200 200 212" stroke-width="0.5" opacity="0.6"/>
-          <circle cx="76" cy="210" r="0.9" fill="currentColor" stroke="none"/>
-          <circle cx="164" cy="210" r="0.9" fill="currentColor" stroke="none"/>
-        </svg>`,
-    },
-    {
-      title: 'Wildflower trio',
-      category: 'botanical',
-      categoryLabel: 'Botanical · Trio',
-      svg: `
-        <svg viewBox="0 0 240 320" fill="none" stroke="currentColor" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M70 280 C 72 240 70 200 76 160 C 80 130 86 102 92 78"/>
-          <path d="M120 280 C 120 230 122 180 122 130 C 122 100 122 70 122 50"/>
-          <path d="M170 280 C 168 240 172 200 168 162 C 164 132 162 100 156 78"/>
-          <!-- left flower -->
-          <circle cx="92" cy="74" r="6" stroke-width="0.55"/>
-          <ellipse cx="92" cy="60" rx="3" ry="7" stroke-width="0.5"/>
-          <ellipse cx="92" cy="60" rx="3" ry="7" transform="rotate(60 92 74)" stroke-width="0.5"/>
-          <ellipse cx="92" cy="60" rx="3" ry="7" transform="rotate(-60 92 74)" stroke-width="0.5"/>
-          <ellipse cx="92" cy="60" rx="3" ry="7" transform="rotate(120 92 74)" stroke-width="0.5"/>
-          <ellipse cx="92" cy="60" rx="3" ry="7" transform="rotate(-120 92 74)" stroke-width="0.5"/>
-          <ellipse cx="92" cy="60" rx="3" ry="7" transform="rotate(180 92 74)" stroke-width="0.5"/>
-          <!-- mid flower bigger -->
-          <circle cx="122" cy="46" r="9" stroke-width="0.6"/>
-          <circle cx="122" cy="46" r="3" fill="currentColor" stroke="none"/>
-          <g stroke-width="0.5">
-            <ellipse cx="122" cy="28" rx="4" ry="9"/>
-            <ellipse cx="122" cy="28" rx="4" ry="9" transform="rotate(45 122 46)"/>
-            <ellipse cx="122" cy="28" rx="4" ry="9" transform="rotate(90 122 46)"/>
-            <ellipse cx="122" cy="28" rx="4" ry="9" transform="rotate(135 122 46)"/>
-            <ellipse cx="122" cy="28" rx="4" ry="9" transform="rotate(180 122 46)"/>
-            <ellipse cx="122" cy="28" rx="4" ry="9" transform="rotate(225 122 46)"/>
-            <ellipse cx="122" cy="28" rx="4" ry="9" transform="rotate(270 122 46)"/>
-            <ellipse cx="122" cy="28" rx="4" ry="9" transform="rotate(315 122 46)"/>
-          </g>
-          <!-- right bud -->
-          <ellipse cx="156" cy="74" rx="6" ry="10" stroke-width="0.55"/>
-          <path d="M156 64 C 150 70 150 78 156 84"/>
-          <path d="M156 64 C 162 70 162 78 156 84"/>
-          <!-- leaves on stems -->
-          <path d="M76 200 C 64 192 56 178 64 168 C 70 178 78 188 76 200Z" stroke-width="0.45"/>
-          <path d="M122 180 C 134 172 142 158 134 148 C 128 158 122 168 122 180Z" stroke-width="0.45"/>
-          <path d="M168 220 C 156 212 148 198 156 188 C 162 198 170 208 168 220Z" stroke-width="0.45"/>
-        </svg>`,
-    },
-    {
-      title: 'Forearm band — lines',
-      category: 'band',
-      categoryLabel: 'Band · Geometric',
-      svg: `
-        <svg viewBox="0 0 240 320" fill="none" stroke="currentColor" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="36" y1="140" x2="204" y2="140"/>
-          <line x1="36" y1="180" x2="204" y2="180"/>
-          <line x1="36" y1="160" x2="204" y2="160" stroke-width="0.4" opacity="0.6"/>
-          <!-- repeating arrow pattern between -->
-          ${Array.from({ length: 7 }, (_, i) => {
-            const x = 50 + i * 24;
-            return `
-              <path d="M${x} 152 L ${x + 8} 160 L ${x} 168" stroke-width="0.55"/>
-              <circle cx="${x + 14}" cy="160" r="0.8" fill="currentColor" stroke="none"/>
-            `;
-          }).join('')}
-          <!-- end caps -->
-          <line x1="36" y1="132" x2="36" y2="188" stroke-width="0.55"/>
-          <line x1="204" y1="132" x2="204" y2="188" stroke-width="0.55"/>
-        </svg>`,
-    },
-    {
-      title: 'Sternum bloom',
-      category: 'botanical',
-      categoryLabel: 'Botanical · Bloom',
-      svg: `
-        <svg viewBox="0 0 240 320" fill="none" stroke="currentColor" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="120" y1="56" x2="120" y2="120" stroke-width="0.55"/>
-          <line x1="120" y1="200" x2="120" y2="266" stroke-width="0.55"/>
-          <!-- central bloom -->
-          <circle cx="120" cy="160" r="14" stroke-width="0.7"/>
-          <circle cx="120" cy="160" r="6" stroke-width="0.5"/>
-          <g stroke-width="0.55">
-            <path d="M120 146 C 110 130 102 120 88 118 C 96 132 108 142 120 146Z"/>
-            <path d="M120 146 C 130 130 138 120 152 118 C 144 132 132 142 120 146Z"/>
-            <path d="M120 174 C 110 190 102 200 88 202 C 96 188 108 178 120 174Z"/>
-            <path d="M120 174 C 130 190 138 200 152 202 C 144 188 132 178 120 174Z"/>
-            <path d="M106 160 C 90 156 78 152 70 142 C 78 154 90 162 106 160Z"/>
-            <path d="M134 160 C 150 156 162 152 170 142 C 162 154 150 162 134 160Z"/>
-            <path d="M106 160 C 90 164 78 168 70 178 C 78 168 90 162 106 160Z"/>
-            <path d="M134 160 C 150 164 162 168 170 178 C 162 168 150 162 134 160Z"/>
-          </g>
-          <circle cx="120" cy="160" r="1.6" fill="currentColor" stroke="none"/>
-          <!-- accents -->
-          <circle cx="120" cy="92" r="1.2" fill="currentColor" stroke="none"/>
-          <circle cx="120" cy="228" r="1.2" fill="currentColor" stroke="none"/>
-          <path d="M104 90 L 136 90" stroke-width="0.4" opacity="0.5"/>
-          <path d="M104 230 L 136 230" stroke-width="0.4" opacity="0.5"/>
-        </svg>`,
-    },
-    {
-      title: 'Breathe',
-      category: 'mantra',
-      categoryLabel: 'Mantra · Single word',
-      svg: `
-        <svg viewBox="0 0 240 320" fill="none" stroke="currentColor" stroke-width="0.85" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M48 170 C 56 156 72 152 80 160 C 88 168 80 180 72 178 C 64 176 64 168 70 164"/>
-          <path d="M82 170 C 90 158 100 158 102 170 C 102 178 96 184 92 178 C 88 174 90 168 96 168"/>
-          <path d="M104 178 C 108 168 116 158 124 168 C 130 176 124 184 118 184"/>
-          <path d="M126 168 C 132 156 144 156 146 168 C 146 178 140 184 136 178 C 132 174 134 168 140 168"/>
-          <path d="M148 178 C 152 170 160 162 170 168 C 178 174 174 184 168 186"/>
-          <path d="M170 168 C 176 158 188 154 192 162 C 196 170 188 178 182 176"/>
-          <!-- soft underline -->
-          <path d="M50 206 C 80 214 130 212 188 206" stroke-width="0.4" opacity="0.5"/>
-          <circle cx="120" cy="232" r="1" fill="currentColor" stroke="none"/>
-        </svg>`,
-    },
-    {
-      title: 'Compass · north',
-      category: 'celestial',
-      categoryLabel: 'Celestial · Geometric',
-      svg: `
-        <svg viewBox="0 0 240 320" fill="none" stroke="currentColor" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="120" cy="160" r="60" stroke-width="0.7"/>
-          <circle cx="120" cy="160" r="42" stroke-width="0.4" opacity="0.55"/>
-          <circle cx="120" cy="160" r="22" stroke-width="0.55"/>
-          <circle cx="120" cy="160" r="2" fill="currentColor" stroke="none"/>
-          <line x1="120" y1="84" x2="120" y2="100"/>
-          <line x1="120" y1="220" x2="120" y2="236"/>
-          <line x1="44" y1="160" x2="60" y2="160"/>
-          <line x1="180" y1="160" x2="196" y2="160"/>
-          <path d="M120 100 L 132 160 L 120 144 L 108 160 Z" stroke-width="0.55"/>
-          <path d="M120 220 L 132 160 L 120 176 L 108 160 Z" stroke-width="0.4" opacity="0.55"/>
-          <g stroke-width="0.4">
-            <line x1="74" y1="114" x2="84" y2="124"/>
-            <line x1="166" y1="114" x2="156" y2="124"/>
-            <line x1="74" y1="206" x2="84" y2="196"/>
-            <line x1="166" y1="206" x2="156" y2="196"/>
-          </g>
-          <!-- text indicator -->
-          <text x="120" y="80" text-anchor="middle" font-family="Cinzel, serif" font-size="9" letter-spacing="2" fill="currentColor" stroke="none">N</text>
-        </svg>`,
-    },
-    {
-      title: 'Wrist band — vine',
-      category: 'band',
-      categoryLabel: 'Band · Vine',
-      svg: `
-        <svg viewBox="0 0 240 320" fill="none" stroke="currentColor" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round">
-          <ellipse cx="120" cy="160" rx="92" ry="16" stroke-width="0.6" opacity="0.5"/>
-          <path d="M30 160 C 50 152 70 168 90 160 C 110 152 130 168 150 160 C 170 152 190 168 210 160" stroke-width="0.7"/>
-          <path d="M30 160 C 50 168 70 152 90 160 C 110 168 130 152 150 160 C 170 168 190 152 210 160" stroke-width="0.4" opacity="0.6"/>
-          <!-- leaves at peaks -->
-          ${[60, 100, 140, 180].map((x, i) => `
-            <path d="M${x} 152 C ${x - 4} 144 ${x - 6} 136 ${x} 130 C ${x + 4} 138 ${x + 4} 146 ${x} 152Z" stroke-width="0.5"/>
-            <circle cx="${x}" cy="${i % 2 ? 168 : 152}" r="0.8" fill="currentColor" stroke="none"/>
-          `).join('')}
-        </svg>`,
-    },
-  ];
+const Store = {
+  state: null,
+  load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      this.state = raw ? JSON.parse(raw) : defaultState();
+      // backfill if older shape
+      const def = defaultState();
+      for (const k of Object.keys(def)) if (!(k in this.state)) this.state[k] = def[k];
+      if (!this.state.settings) this.state.settings = def.settings;
+    } catch (e) {
+      this.state = defaultState();
+    }
+  },
+  save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+  },
+  reset() {
+    this.state = defaultState();
+    this.save();
+  }
+};
 
-  /* ------------------------------------------------------------------
-     Render gallery
-     ------------------------------------------------------------------ */
-  const galleryEl = document.getElementById('gallery');
-  if (galleryEl) {
-    designs.forEach((design, idx) => {
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'gallery-item reveal';
-      item.dataset.index = String(idx);
-      item.dataset.category = design.category;
-      item.setAttribute('aria-label', `View ${design.title}`);
-      item.innerHTML = `
-        ${design.svg}
-        <span class="gallery-item-zoom" aria-hidden="true">+</span>
-        <span class="gallery-item-meta">
-          <strong>${design.title}</strong>
-          <span>${design.categoryLabel}</span>
-        </span>
-      `;
-      galleryEl.appendChild(item);
+// ---------- Utilities ----------
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const fmtMoney = (n, currency='£') => {
+  if (n == null || isNaN(n)) return '—';
+  return currency + Number(n).toLocaleString('en-GB');
+};
+const fmtDate = (iso) => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+};
+const fmtDateTime = (iso) => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleString('en-GB', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+};
+const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
+const todayISO = () => new Date().toISOString();
+const inputDateValue = (iso) => iso ? new Date(iso).toISOString().slice(0,10) : '';
+const inputDateTimeValue = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n) => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+const escape = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const PROPERTY_TYPES = ['Detached','Semi-detached','Terraced','End-terrace','Bungalow','Apartment','Maisonette','Studio','Cottage','New build','Land','Commercial'];
+const BUYER_POSITIONS = ['Cash buyer','First time buyer','Mortgage approved','Mortgage applied','Property to sell - on market','Property to sell - sold STC','Investor','Tenant looking'];
+const APPT_TYPES = ['Viewing','Valuation','Take-on','Property review','Second viewing','Final inspection'];
+const STATUS_LABELS = { 'live':'Live','sold':'Sold','for-rent':'For Rent','let':'Let','draft':'Draft','sstc':'Sold STC','withdrawn':'Withdrawn' };
+
+// ---------- Toast ----------
+function toast(msg, kind='') {
+  const el = document.getElementById('toast');
+  el.className = 'toast ' + kind;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.add('hidden'), 3200);
+}
+
+// ---------- Modal ----------
+const Modal = {
+  open(title, html) {
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-body').innerHTML = html;
+    document.getElementById('modal').classList.remove('hidden');
+  },
+  close() {
+    document.getElementById('modal').classList.add('hidden');
+    document.getElementById('modal-body').innerHTML = '';
+  }
+};
+
+// ---------- Router ----------
+const Router = {
+  current: { view: 'dashboard', params: {} },
+  go(view, params={}) {
+    this.current = { view, params };
+    document.querySelectorAll('.nav-item').forEach(b => {
+      b.classList.toggle('active',
+        b.dataset.view === view && (b.dataset.status || '') === (params.status || '')
+      );
     });
+    Views[view]?.(params);
+    document.getElementById('view-root').scrollTop = 0;
+  }
+};
+
+// ---------- Matching engine ----------
+function matchScore(property, buyer) {
+  if (!property || !buyer) return 0;
+  // Only match live sales -> sales buyers; for-rent -> tenant buyers
+  const isRent = property.status === 'for-rent';
+  const isSale = property.status === 'live';
+  if (!isRent && !isSale) return 0;
+  const wantTenant = (buyer.position || '').toLowerCase().includes('tenant');
+  if (isRent && !wantTenant) return 0;
+  if (isSale && wantTenant) return 0;
+
+  const c = buyer.criteria || {};
+  let score = 0; let max = 0;
+
+  // Bedrooms
+  max += 25;
+  if (c.minBeds == null || property.bedrooms >= c.minBeds) score += 25;
+  if (c.maxBeds != null && property.bedrooms > c.maxBeds) score -= 25;
+
+  // Property type
+  max += 20;
+  if (!c.propertyTypes || c.propertyTypes.length === 0) score += 12;
+  else if (c.propertyTypes.includes(property.type)) score += 20;
+
+  // Location (postcode area or town)
+  max += 25;
+  const locs = (c.locations || []).map(s => s.toLowerCase());
+  const propLoc = `${property.town || ''} ${property.postcode || ''}`.toLowerCase();
+  if (locs.length === 0) score += 12;
+  else if (locs.some(l => l && propLoc.includes(l))) score += 25;
+
+  // Budget
+  max += 30;
+  const price = property.price || 0;
+  if (c.minBudget == null && c.maxBudget == null) score += 15;
+  else {
+    const okMin = c.minBudget == null || price >= c.minBudget * 0.9;
+    const okMax = c.maxBudget == null || price <= c.maxBudget * 1.05;
+    if (okMin && okMax) score += 30;
+    else if (okMin || okMax) score += 10;
   }
 
-  /* ------------------------------------------------------------------
-     Reveal-on-scroll
-     ------------------------------------------------------------------ */
-  if (!reduceMotion && 'IntersectionObserver' in window) {
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            e.target.classList.add('is-visible');
-            io.unobserve(e.target);
-          }
-        });
-      },
-      { threshold: 0.12, rootMargin: '0px 0px -60px 0px' }
-    );
-    document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+  return Math.max(0, Math.round((score / max) * 100));
+}
+
+function matchesForProperty(property, threshold=60) {
+  return Store.state.buyers
+    .map(b => ({ buyer: b, score: matchScore(property, b) }))
+    .filter(m => m.score >= threshold)
+    .sort((a,b) => b.score - a.score);
+}
+function matchesForBuyer(buyer, threshold=60) {
+  return Store.state.properties
+    .filter(p => p.status === 'live' || p.status === 'for-rent')
+    .map(p => ({ property: p, score: matchScore(p, buyer) }))
+    .filter(m => m.score >= threshold)
+    .sort((a,b) => b.score - a.score);
+}
+
+function autoSendMatches(property) {
+  const matches = matchesForProperty(property, 65);
+  let sent = 0;
+  for (const m of matches) {
+    const already = Store.state.matchHistory.some(h => h.propertyId === property.id && h.buyerId === m.buyer.id);
+    if (already) continue;
+    Store.state.matchHistory.push({
+      id: uid(), propertyId: property.id, buyerId: m.buyer.id,
+      when: todayISO(), score: m.score
+    });
+    Store.state.activity.push({
+      id: uid(), propertyId: property.id,
+      kind: 'auto-match',
+      when: todayISO(),
+      note: `Sent to ${m.buyer.fullName} (${m.score}% match)`
+    });
+    sent++;
+  }
+  Store.save();
+  return sent;
+}
+
+// ---------- Activity / review logic ----------
+const ACTIVITY_WINDOW_DAYS = 14;
+
+function recentActivity(propertyId, days=ACTIVITY_WINDOW_DAYS) {
+  const cutoff = Date.now() - days*86400000;
+  return Store.state.activity.filter(a => a.propertyId === propertyId && new Date(a.when).getTime() >= cutoff);
+}
+function activityScore(p) {
+  // weighted: enquiry/offer 3, viewing 4, web-view 1, auto-match 1
+  const items = recentActivity(p.id);
+  let score = 0;
+  for (const a of items) {
+    score += { 'web-view':1,'auto-match':1,'enquiry':3,'viewing':4,'offer':5,'note':1 }[a.kind] || 1;
+  }
+  return score;
+}
+function expectedActivity(p) {
+  // Expectation declines as price increases above bracket median.
+  // Base: 12 (sales), 9 (rent). Penalise high-priced or stale listings less.
+  const isRent = p.status === 'for-rent';
+  let base = isRent ? 9 : 12;
+  const bracket = priceBracket(p);
+  base += bracket.adjust;
+  return Math.max(3, base);
+}
+function priceBracket(p) {
+  const v = p.price || 0;
+  if (p.status === 'for-rent') {
+    if (v < 1000) return { label:'Under £1k pcm', adjust: 2 };
+    if (v < 2000) return { label:'£1k–£2k pcm', adjust: 0 };
+    if (v < 3500) return { label:'£2k–£3.5k pcm', adjust: -2 };
+    return { label:'£3.5k+ pcm', adjust: -3 };
   } else {
-    document.querySelectorAll('.reveal').forEach((el) => el.classList.add('is-visible'));
+    if (v < 250000) return { label:'Under £250k', adjust: 2 };
+    if (v < 500000) return { label:'£250k–£500k', adjust: 0 };
+    if (v < 1000000) return { label:'£500k–£1m', adjust: -2 };
+    return { label:'£1m+', adjust: -4 };
+  }
+}
+function dueForReview(p) {
+  if (p.status !== 'live' && p.status !== 'for-rent') return false;
+  const created = new Date(p.listedAt || p.createdAt).getTime();
+  const ageDays = (Date.now() - created) / 86400000;
+  if (ageDays < 10) return false;
+  const score = activityScore(p);
+  const expected = expectedActivity(p);
+  // due if recent activity < 60% expected OR last review > settings interval
+  const lastReview = Store.state.reviews
+    .filter(r => r.propertyId === p.id)
+    .map(r => new Date(r.createdAt || r.dueDate).getTime())
+    .sort((a,b)=>b-a)[0];
+  const interval = Store.state.settings.reviewIntervalDays || 28;
+  const intervalDue = !lastReview || ((Date.now() - lastReview)/86400000) >= interval;
+  return score < expected * 0.6 || intervalDue && score < expected;
+}
+
+function ensureReviewsForOverdue() {
+  // Auto-create review records for stale listings
+  for (const p of Store.state.properties) {
+    if (!dueForReview(p)) continue;
+    const open = Store.state.reviews.find(r => r.propertyId === p.id && r.status === 'open');
+    if (open) continue;
+    Store.state.reviews.push({
+      id: uid(),
+      propertyId: p.id,
+      createdAt: todayISO(),
+      dueDate: new Date(Date.now() + 3*86400000).toISOString(),
+      status: 'open',
+      note: `Auto-flagged: activity ${activityScore(p)} vs expected ${expectedActivity(p)} (${priceBracket(p).label})`
+    });
+  }
+  Store.save();
+}
+
+// ---------- Views ----------
+const Views = {};
+
+// Dashboard
+Views.dashboard = function() {
+  ensureReviewsForOverdue();
+  const s = Store.state;
+  const live = s.properties.filter(p => p.status === 'live').length;
+  const forRent = s.properties.filter(p => p.status === 'for-rent').length;
+  const sold = s.properties.filter(p => p.status === 'sold').length;
+  const let_ = s.properties.filter(p => p.status === 'let').length;
+  const buyers = s.buyers.length;
+  const upcoming = s.appointments
+    .filter(a => new Date(a.when).getTime() >= Date.now() - 86400000)
+    .sort((a,b) => new Date(a.when) - new Date(b.when))
+    .slice(0, 6);
+  const openReviews = s.reviews.filter(r => r.status === 'open');
+  const recentMatches = s.matchHistory.slice(-8).reverse();
+
+  document.getElementById('view-root').innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1>Dashboard</h1>
+        <div class="page-sub">Overview of your portfolio, diary and buyer activity.</div>
+      </div>
+    </div>
+
+    <div class="grid grid-4" style="margin-bottom:14px">
+      <div class="card kpi"><div class="kpi-label">Live for sale</div><div class="kpi-value">${live}</div><span class="pill pill-live">Sales</span></div>
+      <div class="card kpi"><div class="kpi-label">For rent</div><div class="kpi-value">${forRent}</div><span class="pill pill-rent">Lettings</span></div>
+      <div class="card kpi"><div class="kpi-label">Registered buyers</div><div class="kpi-value">${buyers}</div><span class="kpi-sub">${s.matchHistory.length} matches sent</span></div>
+      <div class="card kpi"><div class="kpi-label">Open property reviews</div><div class="kpi-value">${openReviews.length}</div>${openReviews.length ? `<span class="pill pill-warn">Needs action</span>` : `<span class="pill pill-good">All on track</span>`}</div>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="spaced"><h3>Upcoming diary</h3><button class="btn btn-sm" id="goto-diary">Open diary →</button></div>
+        ${upcoming.length === 0 ? `<div class="muted">No appointments scheduled.</div>` :
+          `<div class="list">${upcoming.map(a => apptListRow(a)).join('')}</div>`}
+      </div>
+
+      <div class="card">
+        <div class="spaced"><h3>Property reviews due</h3><button class="btn btn-sm" id="goto-reviews">View all →</button></div>
+        ${openReviews.length === 0 ? `<div class="muted">All listings are tracking ahead of expected activity.</div>` :
+          `<div class="list">${openReviews.slice(0,5).map(r => reviewListRow(r)).join('')}</div>`}
+      </div>
+
+      <div class="card">
+        <div class="spaced"><h3>Sales pipeline</h3></div>
+        <div class="list">
+          <div class="list-item"><div class="grow">Live for sale</div><div><span class="pill pill-live">${live}</span></div></div>
+          <div class="list-item"><div class="grow">Sold STC</div><div><span class="pill pill-mute">${s.properties.filter(p=>p.status==='sstc').length}</span></div></div>
+          <div class="list-item"><div class="grow">Completed (sold)</div><div><span class="pill pill-sold">${sold}</span></div></div>
+          <div class="list-item"><div class="grow">Withdrawn</div><div><span class="pill pill-mute">${s.properties.filter(p=>p.status==='withdrawn').length}</span></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="spaced"><h3>Lettings pipeline</h3></div>
+        <div class="list">
+          <div class="list-item"><div class="grow">For rent</div><div><span class="pill pill-rent">${forRent}</span></div></div>
+          <div class="list-item"><div class="grow">Let</div><div><span class="pill pill-let">${let_}</span></div></div>
+          <div class="list-item"><div class="grow">Tenant applicants</div><div><span class="pill pill-mute">${s.buyers.filter(b => (b.position||'').toLowerCase().includes('tenant')).length}</span></div></div>
+        </div>
+      </div>
+
+      <div class="card" style="grid-column:1/-1">
+        <div class="spaced"><h3>Recent auto-matches sent</h3></div>
+        ${recentMatches.length === 0 ? `<div class="muted">No matches sent yet. Add properties or register buyers to start matching.</div>` :
+          `<table class="tbl"><thead><tr><th>When</th><th>Property</th><th>Buyer</th><th class="right">Score</th></tr></thead><tbody>${
+            recentMatches.map(m => {
+              const p = s.properties.find(x => x.id === m.propertyId);
+              const b = s.buyers.find(x => x.id === m.buyerId);
+              if (!p || !b) return '';
+              return `<tr data-property="${p.id}"><td>${fmtDateTime(m.when)}</td><td>${escape(p.address)}</td><td>${escape(b.fullName)}</td><td class="right"><span class="pill pill-good">${m.score}%</span></td></tr>`;
+            }).join('')
+          }</tbody></table>`
+        }
+      </div>
+    </div>
+  `;
+
+  document.getElementById('goto-diary')?.addEventListener('click', () => Router.go('diary'));
+  document.getElementById('goto-reviews')?.addEventListener('click', () => Router.go('reviews'));
+  document.querySelectorAll('[data-property]').forEach(tr => {
+    tr.addEventListener('click', () => Router.go('propertyDetail', { id: tr.dataset.property }));
+  });
+};
+
+function apptListRow(a) {
+  const p = a.propertyId ? Store.state.properties.find(x => x.id === a.propertyId) : null;
+  const b = a.buyerId ? Store.state.buyers.find(x => x.id === a.buyerId) : null;
+  const cls = a.type.toLowerCase().replace(/\s+/g,'');
+  const tag = cls.includes('viewing') ? 'pill-good' :
+              cls.includes('valuation') ? 'pill-warn' :
+              cls.includes('takeon') ? 'pill-let' :
+              cls.includes('review') ? 'pill-bad' : 'pill-mute';
+  return `<div class="list-item" data-appt="${a.id}" style="cursor:pointer">
+    <div class="grow">
+      <div><span class="pill ${tag}">${escape(a.type)}</span> ${escape((p && p.address) || a.location || '')}</div>
+      <div class="meta">${fmtDateTime(a.when)} ${b ? '· ' + escape(b.fullName) : ''}</div>
+    </div>
+  </div>`;
+}
+function reviewListRow(r) {
+  const p = Store.state.properties.find(x => x.id === r.propertyId);
+  if (!p) return '';
+  return `<div class="list-item" data-property="${p.id}" style="cursor:pointer">
+    <div class="grow">
+      <div>${escape(p.address)}</div>
+      <div class="meta">${escape(r.note || '')}</div>
+    </div>
+    <div><span class="pill pill-warn">Due ${fmtDate(r.dueDate)}</span></div>
+  </div>`;
+}
+
+// Properties list
+Views.properties = function(params) {
+  const status = params.status || 'live';
+  const all = Store.state.properties.filter(p => p.status === status);
+  const labelMap = { 'live':'Live for sale','sold':'Sold','for-rent':'For Rent','let':'Let' };
+  document.getElementById('view-root').innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1>${labelMap[status] || 'Properties'}</h1>
+        <div class="page-sub">${all.length} propert${all.length===1?'y':'ies'} in this list.</div>
+      </div>
+      <div><button class="btn btn-primary" id="add-property">+ Add property</button></div>
+    </div>
+
+    ${all.length === 0 ?
+      `<div class="card empty"><h3>No properties yet</h3><div>Add a property to start tracking activity and matching to buyers.</div></div>` :
+      `<div class="prop-grid">${all.map(propertyCard).join('')}</div>`}
+  `;
+  document.getElementById('add-property').addEventListener('click', () => openPropertyForm());
+  document.querySelectorAll('[data-property]').forEach(el => {
+    el.addEventListener('click', () => Router.go('propertyDetail', { id: el.dataset.property }));
+  });
+};
+
+function propertyCard(p) {
+  const isRent = p.status === 'for-rent' || p.status === 'let';
+  const price = isRent ? `${fmtMoney(p.price)} pcm` : fmtMoney(p.price);
+  const pillCls = p.status === 'live' ? 'pill-live' : p.status === 'sold' ? 'pill-sold' : p.status === 'for-rent' ? 'pill-rent' : 'pill-let';
+  const score = activityScore(p);
+  const expected = expectedActivity(p);
+  const due = dueForReview(p);
+  return `<div class="prop-card" data-property="${p.id}">
+    <div class="prop-thumb" style="background:linear-gradient(135deg,#2c3552,#3f4a6b);">
+      <span class="pill ${pillCls}">${STATUS_LABELS[p.status] || p.status}</span>
+      <div class="price">${price}</div>
+    </div>
+    <div class="prop-meta">
+      <div class="prop-addr">${escape(p.address)}</div>
+      <div class="muted" style="font-size:12px">${escape(p.town || '')} ${escape(p.postcode || '')}</div>
+      <div class="prop-feats">
+        <span>${p.bedrooms || 0} bed</span>
+        <span>${p.bathrooms || 0} bath</span>
+        <span>${escape(p.type || '')}</span>
+      </div>
+      <div class="prop-stats">
+        <span>Activity: ${score}/${expected}</span>
+        <span>${due ? '<span class="pill pill-warn">Review due</span>' : `<span class="pill pill-good">On track</span>`}</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+// Property detail
+Views.propertyDetail = function({ id }) {
+  const p = Store.state.properties.find(x => x.id === id);
+  if (!p) { Router.go('properties', { status:'live' }); return; }
+  const matches = matchesForProperty(p, 50);
+  const activity = Store.state.activity
+    .filter(a => a.propertyId === p.id)
+    .sort((a,b) => new Date(b.when) - new Date(a.when));
+  const appts = Store.state.appointments.filter(a => a.propertyId === p.id).sort((a,b)=>new Date(b.when)-new Date(a.when));
+  const isRent = p.status === 'for-rent' || p.status === 'let';
+  const price = isRent ? `${fmtMoney(p.price)} pcm` : fmtMoney(p.price);
+  const score = activityScore(p);
+  const expected = expectedActivity(p);
+  const pct = Math.min(100, Math.round((score/expected)*100));
+  const barCls = score < expected*0.6 ? 'bad' : score < expected ? 'warn' : 'good';
+
+  document.getElementById('view-root').innerHTML = `
+    <div class="page-head">
+      <div>
+        <a href="#" id="back-link" class="muted">← Back</a>
+        <h1>${escape(p.address)}</h1>
+        <div class="page-sub">${escape(p.town || '')} ${escape(p.postcode || '')} · <span class="pill pill-${p.status==='live'?'live':p.status==='sold'?'sold':p.status==='for-rent'?'rent':'let'}">${STATUS_LABELS[p.status]}</span></div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" id="edit-prop">Edit</button>
+        <button class="btn" id="log-activity">+ Log activity</button>
+        <button class="btn btn-primary" id="book-appt">Book appointment</button>
+      </div>
+    </div>
+
+    <div class="detail">
+      <div>
+        <div class="card">
+          <div class="grid grid-3" style="margin-bottom:8px">
+            <div><div class="kpi-label">Price</div><div class="kpi-value">${price}</div></div>
+            <div><div class="kpi-label">Bedrooms / Baths</div><div class="kpi-value">${p.bedrooms||0} / ${p.bathrooms||0}</div></div>
+            <div><div class="kpi-label">Type</div><div class="kpi-value" style="font-size:18px">${escape(p.type||'—')}</div></div>
+          </div>
+          <hr>
+          <div class="kv">
+            <dt>Listed</dt><dd>${fmtDate(p.listedAt || p.createdAt)} (${daysBetween(p.listedAt || p.createdAt, todayISO())} days ago)</dd>
+            <dt>Vendor</dt><dd>${escape(p.vendorName || '—')} ${p.vendorPhone? '· '+escape(p.vendorPhone):''}</dd>
+            <dt>Tenure</dt><dd>${escape(p.tenure || '—')}</dd>
+            <dt>EPC</dt><dd>${escape(p.epc || '—')}</dd>
+            <dt>Description</dt><dd>${escape(p.description || '—')}</dd>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <div class="spaced">
+            <h3>Activity (last ${ACTIVITY_WINDOW_DAYS} days)</h3>
+            <div class="muted">${score} / ${expected} expected · ${priceBracket(p).label}</div>
+          </div>
+          <div class="bar ${barCls}"><span style="width:${pct}%"></span></div>
+          <div class="activity" style="margin-top:12px">
+            ${activity.length === 0 ? '<div class="muted">No activity logged yet.</div>' :
+              activity.slice(0,20).map(a => `
+                <div class="activity-row">
+                  <div class="when">${fmtDateTime(a.when)}</div>
+                  <div class="grow"><strong>${escape(a.kind)}</strong> — ${escape(a.note || '')}</div>
+                </div>`).join('')
+            }
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <div class="spaced">
+            <h3>Appointments</h3>
+            <button class="btn btn-sm" id="book-appt-2">+ New</button>
+          </div>
+          ${appts.length === 0 ? '<div class="muted">No appointments booked.</div>' :
+            `<div class="list">${appts.map(a => apptListRow(a)).join('')}</div>`}
+        </div>
+      </div>
+
+      <aside>
+        <div class="card">
+          <div class="spaced"><h3>Matched buyers</h3><button class="btn btn-sm" id="resend-matches">Send to all</button></div>
+          ${matches.length === 0 ? '<div class="muted">No matching buyers yet.</div>' :
+            matches.slice(0,8).map(m => `
+              <div class="match-row" style="margin-bottom:6px;cursor:pointer" data-buyer="${m.buyer.id}">
+                <div class="grow">
+                  <div>${escape(m.buyer.fullName)}</div>
+                  <div class="muted" style="font-size:12px">${escape(m.buyer.position||'')} · ${fmtMoney((m.buyer.criteria||{}).maxBudget)}</div>
+                </div>
+                <div class="score">${m.score}%</div>
+              </div>`).join('')
+          }
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <h3>Quick actions</h3>
+          <div class="form-actions" style="justify-content:flex-start;flex-wrap:wrap">
+            <button class="btn btn-sm" data-quick="web-view">+ Web view</button>
+            <button class="btn btn-sm" data-quick="enquiry">+ Enquiry</button>
+            <button class="btn btn-sm" data-quick="offer">+ Offer</button>
+            <button class="btn btn-sm" data-quick="note">+ Note</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <h3>Status</h3>
+          <select id="status-select" style="width:100%">
+            ${['live','sstc','sold','withdrawn','for-rent','let','draft'].map(s =>
+              `<option value="${s}" ${p.status===s?'selected':''}>${STATUS_LABELS[s]}</option>`).join('')}
+          </select>
+        </div>
+      </aside>
+    </div>
+  `;
+
+  document.getElementById('back-link').addEventListener('click', e => { e.preventDefault(); history.back?.(); Router.go('properties', { status: p.status }); });
+  document.getElementById('edit-prop').addEventListener('click', () => openPropertyForm(p));
+  document.getElementById('log-activity').addEventListener('click', () => openActivityForm(p));
+  document.getElementById('book-appt').addEventListener('click', () => openAppointmentForm({ propertyId: p.id }));
+  document.getElementById('book-appt-2')?.addEventListener('click', () => openAppointmentForm({ propertyId: p.id }));
+  document.getElementById('resend-matches').addEventListener('click', () => {
+    const n = autoSendMatches(p);
+    toast(n ? `Sent property to ${n} new buyer${n>1?'s':''}.` : 'No new matches to send.', 'good');
+    Router.go('propertyDetail', { id: p.id });
+  });
+  document.querySelectorAll('[data-buyer]').forEach(el => el.addEventListener('click', () => Router.go('buyerDetail', { id: el.dataset.buyer })));
+  document.querySelectorAll('[data-quick]').forEach(el => el.addEventListener('click', () => {
+    Store.state.activity.push({ id: uid(), propertyId: p.id, kind: el.dataset.quick, when: todayISO(), note: 'Logged from property page' });
+    Store.save(); toast('Activity logged.', 'good');
+    Router.go('propertyDetail', { id: p.id });
+  }));
+  document.querySelectorAll('[data-appt]').forEach(el => el.addEventListener('click', () => {
+    const a = Store.state.appointments.find(x => x.id === el.dataset.appt);
+    if (a) openAppointmentForm(a);
+  }));
+  document.getElementById('status-select').addEventListener('change', e => {
+    p.status = e.target.value;
+    if (p.status === 'sold') p.soldAt = todayISO();
+    if (p.status === 'let') p.letAt = todayISO();
+    Store.save(); toast('Status updated.', 'good'); Router.go('propertyDetail', { id: p.id });
+  });
+};
+
+// Buyers list
+Views.buyers = function() {
+  const buyers = Store.state.buyers.slice().sort((a,b)=> a.fullName.localeCompare(b.fullName));
+  document.getElementById('view-root').innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1>Registered buyers</h1>
+        <div class="page-sub">${buyers.length} contact${buyers.length===1?'':'s'} on file. Properties auto-send when a new listing matches their criteria.</div>
+      </div>
+      <div><button class="btn btn-primary" id="add-buyer">+ Register buyer</button></div>
+    </div>
+    ${buyers.length === 0 ?
+      `<div class="card empty"><h3>No buyers yet</h3><div>Register a buyer to start automated matching.</div></div>` :
+      `<div class="card" style="padding:0;overflow:hidden">
+         <table class="tbl">
+           <thead><tr><th>Name</th><th>Position</th><th>Budget</th><th>Looking for</th><th>Locations</th><th class="right">Matches</th></tr></thead>
+           <tbody>
+             ${buyers.map(b => {
+               const ms = matchesForBuyer(b, 60).length;
+               const c = b.criteria || {};
+               return `<tr data-buyer="${b.id}">
+                 <td><strong>${escape(b.fullName)}</strong><div class="muted" style="font-size:12px">${escape(b.email||'')}${b.mobile?' · '+escape(b.mobile):''}</div></td>
+                 <td>${escape(b.position||'—')}</td>
+                 <td>${fmtMoney(c.minBudget)} – ${fmtMoney(c.maxBudget)}</td>
+                 <td>${(c.propertyTypes||[]).map(t => `<span class="tag">${escape(t)}</span>`).join('') || '<span class="muted">Any</span>'} <span class="muted">${c.minBeds?`· ${c.minBeds}+ bed`:''}</span></td>
+                 <td>${(c.locations||[]).map(l => `<span class="tag">${escape(l)}</span>`).join('') || '<span class="muted">Any</span>'}</td>
+                 <td class="right"><span class="pill ${ms? 'pill-good':'pill-mute'}">${ms}</span></td>
+               </tr>`;
+             }).join('')}
+           </tbody>
+         </table>
+       </div>`}
+  `;
+  document.getElementById('add-buyer').addEventListener('click', () => openBuyerForm());
+  document.querySelectorAll('[data-buyer]').forEach(el => el.addEventListener('click', () => Router.go('buyerDetail', { id: el.dataset.buyer })));
+};
+
+// Buyer detail
+Views.buyerDetail = function({ id }) {
+  const b = Store.state.buyers.find(x => x.id === id);
+  if (!b) { Router.go('buyers'); return; }
+  const matches = matchesForBuyer(b, 50);
+  const c = b.criteria || {};
+  const docs = b.documents || [];
+  const sentTo = Store.state.matchHistory.filter(m => m.buyerId === b.id);
+
+  document.getElementById('view-root').innerHTML = `
+    <div class="page-head">
+      <div>
+        <a href="#" id="back-link" class="muted">← Back</a>
+        <h1>${escape(b.fullName)}</h1>
+        <div class="page-sub">${escape(b.position||'—')} · Registered ${fmtDate(b.createdAt)}</div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" id="edit-buyer">Edit</button>
+        <button class="btn" id="book-appt">Book viewing</button>
+        <button class="btn btn-primary" id="send-matches">Send latest matches</button>
+      </div>
+    </div>
+
+    <div class="detail">
+      <div>
+        <div class="card">
+          <h3>Personal details</h3>
+          <div class="kv">
+            <dt>Full name</dt><dd>${escape(b.fullName)}</dd>
+            <dt>Mobile</dt><dd>${escape(b.mobile||'—')}</dd>
+            <dt>Email</dt><dd>${escape(b.email||'—')}</dd>
+            <dt>Address</dt><dd>${escape(b.address||'—')}</dd>
+            <dt>Position</dt><dd>${escape(b.position||'—')}</dd>
+            <dt>Budget</dt><dd>${fmtMoney(c.minBudget)} – ${fmtMoney(c.maxBudget)}</dd>
+            <dt>Bedrooms</dt><dd>${c.minBeds||0}${c.maxBeds?`–${c.maxBeds}`:'+'} bed</dd>
+            <dt>Property types</dt><dd>${(c.propertyTypes||[]).map(t=>`<span class="tag">${escape(t)}</span>`).join('') || '<span class="muted">Any</span>'}</dd>
+            <dt>Locations</dt><dd>${(c.locations||[]).map(t=>`<span class="tag">${escape(t)}</span>`).join('') || '<span class="muted">Any</span>'}</dd>
+            <dt>Notes</dt><dd>${escape(b.notes||'—')}</dd>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <div class="spaced"><h3>Documents</h3><div class="doc-up"><input type="file" id="doc-file" multiple><button class="btn btn-sm" id="doc-upload">Upload</button></div></div>
+          <div class="help" style="margin-bottom:8px">Upload ID, mortgage offer, proof of funds and other purchase documents. Files are stored in the browser only — for production use, wire up to your backend.</div>
+          ${docs.length === 0 ? '<div class="muted">No documents on file.</div>' :
+            `<div class="doc-list">${docs.map((d,i)=>`
+              <div class="doc-row">
+                <div class="name"><a href="${d.dataUrl}" download="${escape(d.name)}">${escape(d.name)}</a></div>
+                <div class="meta">${escape(d.category||'Other')} · ${(d.size/1024).toFixed(1)} KB · ${fmtDate(d.uploadedAt)}</div>
+                <button class="btn btn-sm" data-del-doc="${i}">Remove</button>
+              </div>`).join('')}
+            </div>`}
+        </div>
+      </div>
+
+      <aside>
+        <div class="card">
+          <h3>Matched live properties</h3>
+          ${matches.length === 0 ? '<div class="muted">No live matches right now.</div>' :
+            matches.slice(0,10).map(m => `
+              <div class="match-row" style="margin-bottom:6px;cursor:pointer" data-property="${m.property.id}">
+                <div class="grow">
+                  <div>${escape(m.property.address)}</div>
+                  <div class="muted" style="font-size:12px">${m.property.bedrooms} bed ${escape(m.property.type)} · ${fmtMoney(m.property.price)}${m.property.status==='for-rent'?' pcm':''}</div>
+                </div>
+                <div class="score">${m.score}%</div>
+              </div>`).join('')
+          }
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <h3>Properties sent to this buyer</h3>
+          ${sentTo.length === 0 ? '<div class="muted">None yet.</div>' :
+            `<div class="list">${sentTo.slice().reverse().slice(0,12).map(m => {
+              const p = Store.state.properties.find(x => x.id === m.propertyId);
+              return p ? `<div class="list-item" data-property="${p.id}" style="cursor:pointer"><div class="grow">${escape(p.address)}<div class="meta">${fmtDateTime(m.when)}</div></div><span class="pill pill-good">${m.score}%</span></div>` : '';
+            }).join('')}</div>`}
+        </div>
+      </aside>
+    </div>
+  `;
+
+  document.getElementById('back-link').addEventListener('click', e => { e.preventDefault(); Router.go('buyers'); });
+  document.getElementById('edit-buyer').addEventListener('click', () => openBuyerForm(b));
+  document.getElementById('book-appt').addEventListener('click', () => openAppointmentForm({ buyerId: b.id, type: 'Viewing' }));
+  document.getElementById('send-matches').addEventListener('click', () => {
+    let count = 0;
+    for (const m of matches) {
+      const exists = Store.state.matchHistory.some(h => h.propertyId === m.property.id && h.buyerId === b.id);
+      if (exists) continue;
+      Store.state.matchHistory.push({ id: uid(), propertyId: m.property.id, buyerId: b.id, when: todayISO(), score: m.score });
+      Store.state.activity.push({ id: uid(), propertyId: m.property.id, kind: 'auto-match', when: todayISO(), note: `Sent to ${b.fullName} (${m.score}% match)` });
+      count++;
+    }
+    Store.save();
+    toast(count ? `Sent ${count} new propert${count>1?'ies':'y'} to ${b.fullName}.` : 'No new matches.', 'good');
+    Router.go('buyerDetail', { id: b.id });
+  });
+  document.getElementById('doc-upload').addEventListener('click', async () => {
+    const inp = document.getElementById('doc-file');
+    if (!inp.files || inp.files.length === 0) return;
+    for (const f of inp.files) {
+      const dataUrl = await readFileAsDataURL(f);
+      b.documents = b.documents || [];
+      const cat = guessDocCategory(f.name);
+      b.documents.push({ name: f.name, size: f.size, type: f.type, dataUrl, category: cat, uploadedAt: todayISO() });
+    }
+    Store.save(); toast(`Uploaded ${inp.files.length} document(s).`, 'good');
+    Router.go('buyerDetail', { id: b.id });
+  });
+  document.querySelectorAll('[data-del-doc]').forEach(btn => btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const i = +btn.dataset.delDoc;
+    b.documents.splice(i,1); Store.save(); Router.go('buyerDetail', { id: b.id });
+  }));
+  document.querySelectorAll('[data-property]').forEach(el => el.addEventListener('click', () => Router.go('propertyDetail', { id: el.dataset.property })));
+};
+
+function readFileAsDataURL(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+function guessDocCategory(name) {
+  const n = name.toLowerCase();
+  if (n.includes('passport') || n.includes('drive') || n.includes('id')) return 'ID';
+  if (n.includes('mortgage') || n.includes('aip') || n.includes('dip')) return 'Mortgage';
+  if (n.includes('proof') || n.includes('fund') || n.includes('bank')) return 'Proof of funds';
+  if (n.includes('memo') || n.includes('contract')) return 'Contract';
+  if (n.includes('utility') || n.includes('bill')) return 'Proof of address';
+  return 'Other';
+}
+
+// Diary view (calendar)
+Views.diary = function(params) {
+  const today = new Date();
+  const cur = params.month != null ? new Date(params.year, params.month, 1) : new Date(today.getFullYear(), today.getMonth(), 1);
+  const monthName = cur.toLocaleDateString('en-GB', { month:'long', year:'numeric' });
+  const firstDow = (cur.getDay() + 6) % 7; // Monday-first
+  const daysInMonth = new Date(cur.getFullYear(), cur.getMonth()+1, 0).getDate();
+
+  const apptsByDay = {};
+  for (const a of Store.state.appointments) {
+    const d = new Date(a.when);
+    if (d.getFullYear() === cur.getFullYear() && d.getMonth() === cur.getMonth()) {
+      const day = d.getDate();
+      (apptsByDay[day] = apptsByDay[day] || []).push(a);
+    }
   }
 
-  /* ------------------------------------------------------------------
-     Loader fade out
-     ------------------------------------------------------------------ */
-  const loader = document.getElementById('loader');
-  window.addEventListener('load', () => {
-    setTimeout(() => loader && loader.classList.add('is-done'), reduceMotion ? 0 : 1700);
+  let cells = '';
+  for (let i=0;i<firstDow;i++) cells += `<div class="cal-cell muted"></div>`;
+  for (let day=1; day<=daysInMonth; day++) {
+    const dateObj = new Date(cur.getFullYear(), cur.getMonth(), day);
+    const isToday = dateObj.toDateString() === today.toDateString();
+    const evts = (apptsByDay[day] || []).sort((a,b)=>new Date(a.when)-new Date(b.when));
+    cells += `<div class="cal-cell ${isToday?'today':''}" data-date="${dateObj.toISOString()}">
+      <div class="cal-num">${day}</div>
+      ${evts.slice(0,3).map(a => {
+        const cls = (a.type||'').toLowerCase().replace(/\s+/g,'').includes('viewing') ? 'viewing' :
+                    (a.type||'').toLowerCase().includes('valuation') ? 'valuation' :
+                    (a.type||'').toLowerCase().includes('take') ? 'takeon' :
+                    (a.type||'').toLowerCase().includes('review') ? 'review' : '';
+        return `<div class="cal-evt ${cls}" data-appt="${a.id}">${new Date(a.when).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} ${escape(a.type)}</div>`;
+      }).join('')}
+      ${evts.length>3?`<div class="muted" style="font-size:11px">+${evts.length-3} more</div>`:''}
+    </div>`;
+  }
+
+  const upcoming = Store.state.appointments
+    .filter(a => new Date(a.when).getTime() >= Date.now() - 86400000)
+    .sort((a,b)=>new Date(a.when)-new Date(b.when))
+    .slice(0,12);
+
+  document.getElementById('view-root').innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1>Diary</h1>
+        <div class="page-sub">All appointments — viewings, valuations, take-ons and reviews.</div>
+      </div>
+      <div><button class="btn btn-primary" id="new-appt">+ Book appointment</button></div>
+    </div>
+
+    <div class="diary-head">
+      <div class="row">
+        <button class="btn btn-sm" id="prev-month">←</button>
+        <div style="padding:6px 10px"><strong>${monthName}</strong></div>
+        <button class="btn btn-sm" id="next-month">→</button>
+        <button class="btn btn-sm" id="today-btn">Today</button>
+      </div>
+      <div class="filters" style="margin:0">
+        <span class="chip"><span class="dot" style="background:var(--good)"></span> Viewing</span>
+        <span class="chip"><span class="dot" style="background:var(--warn)"></span> Valuation</span>
+        <span class="chip"><span class="dot" style="background:var(--let)"></span> Take-on</span>
+        <span class="chip"><span class="dot" style="background:var(--bad)"></span> Review</span>
+      </div>
+    </div>
+
+    <div class="calendar">
+      ${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div class="cal-h">${d}</div>`).join('')}
+      ${cells}
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h3>Upcoming</h3>
+      ${upcoming.length === 0 ? '<div class="muted">No upcoming appointments.</div>' :
+        `<div class="list">${upcoming.map(apptListRow).join('')}</div>`}
+    </div>
+  `;
+
+  document.getElementById('new-appt').addEventListener('click', () => openAppointmentForm({}));
+  document.getElementById('prev-month').addEventListener('click', () => Router.go('diary', { year: cur.getFullYear(), month: cur.getMonth()-1 }));
+  document.getElementById('next-month').addEventListener('click', () => Router.go('diary', { year: cur.getFullYear(), month: cur.getMonth()+1 }));
+  document.getElementById('today-btn').addEventListener('click', () => Router.go('diary'));
+  document.querySelectorAll('[data-date]').forEach(el => el.addEventListener('click', e => {
+    if (e.target.closest('[data-appt]')) return;
+    const iso = el.dataset.date;
+    openAppointmentForm({ when: new Date(iso).toISOString() });
+  }));
+  document.querySelectorAll('[data-appt]').forEach(el => el.addEventListener('click', e => {
+    e.stopPropagation();
+    const a = Store.state.appointments.find(x => x.id === el.dataset.appt);
+    if (a) openAppointmentForm(a);
+  }));
+};
+
+// Appointments list
+Views.appointments = function() {
+  const appts = Store.state.appointments.slice().sort((a,b)=>new Date(b.when)-new Date(a.when));
+  document.getElementById('view-root').innerHTML = `
+    <div class="page-head">
+      <div><h1>Appointments</h1><div class="page-sub">${appts.length} appointment${appts.length===1?'':'s'} in total.</div></div>
+      <div><button class="btn btn-primary" id="new-appt">+ Book appointment</button></div>
+    </div>
+    ${appts.length === 0 ? '<div class="card empty"><h3>No appointments yet</h3></div>' :
+      `<div class="card" style="padding:0;overflow:hidden">
+        <table class="tbl">
+          <thead><tr><th>When</th><th>Type</th><th>Property</th><th>Buyer / Vendor</th><th>Status</th></tr></thead>
+          <tbody>
+            ${appts.map(a => {
+              const p = a.propertyId && Store.state.properties.find(x=>x.id===a.propertyId);
+              const b = a.buyerId && Store.state.buyers.find(x=>x.id===a.buyerId);
+              return `<tr data-appt="${a.id}">
+                <td>${fmtDateTime(a.when)}</td>
+                <td>${escape(a.type)}</td>
+                <td>${p ? escape(p.address) : escape(a.location||'—')}</td>
+                <td>${b ? escape(b.fullName) : escape(a.contactName||'—')}</td>
+                <td><span class="pill ${a.status==='completed'?'pill-good':a.status==='cancelled'?'pill-bad':'pill-mute'}">${escape(a.status||'scheduled')}</span></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+       </div>`}
+  `;
+  document.getElementById('new-appt').addEventListener('click', () => openAppointmentForm({}));
+  document.querySelectorAll('[data-appt]').forEach(el => el.addEventListener('click', () => {
+    const a = Store.state.appointments.find(x => x.id === el.dataset.appt);
+    if (a) openAppointmentForm(a);
+  }));
+};
+
+// Reviews view
+Views.reviews = function() {
+  ensureReviewsForOverdue();
+  const open = Store.state.reviews.filter(r => r.status === 'open');
+  const closed = Store.state.reviews.filter(r => r.status !== 'open');
+  document.getElementById('view-root').innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1>Property reviews</h1>
+        <div class="page-sub">Auto-flagged when activity falls below the expected level for the price bracket and location.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Open (${open.length})</h3>
+      ${open.length === 0 ? '<div class="muted">All listings are tracking ahead of expected activity.</div>' :
+        `<div class="list">${open.map(r => {
+          const p = Store.state.properties.find(x=>x.id===r.propertyId);
+          if (!p) return '';
+          const score = activityScore(p);
+          const expected = expectedActivity(p);
+          return `<div class="list-item">
+            <div class="grow">
+              <strong>${escape(p.address)}</strong>
+              <div class="meta">${escape(r.note||'')}</div>
+              <div class="meta">Activity ${score} / ${expected} expected · ${priceBracket(p).label}</div>
+            </div>
+            <button class="btn btn-sm" data-book-rev="${p.id}">Book review meeting</button>
+            <button class="btn btn-sm" data-close-rev="${r.id}">Mark resolved</button>
+            <button class="btn btn-sm" data-open-prop="${p.id}">Open</button>
+          </div>`;
+        }).join('')}</div>`}
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>Closed</h3>
+      ${closed.length === 0 ? '<div class="muted">None.</div>' :
+        `<div class="list">${closed.slice(-20).reverse().map(r => {
+          const p = Store.state.properties.find(x=>x.id===r.propertyId);
+          if (!p) return '';
+          return `<div class="list-item"><div class="grow">${escape(p.address)}<div class="meta">${escape(r.note||'')}</div></div><span class="pill pill-good">${escape(r.status)}</span></div>`;
+        }).join('')}</div>`}
+    </div>
+  `;
+
+  document.querySelectorAll('[data-close-rev]').forEach(b => b.addEventListener('click', e => {
+    const r = Store.state.reviews.find(x=>x.id===b.dataset.closeRev);
+    if (r) { r.status = 'resolved'; r.resolvedAt = todayISO(); Store.save(); toast('Review resolved.', 'good'); Router.go('reviews'); }
+  }));
+  document.querySelectorAll('[data-open-prop]').forEach(b => b.addEventListener('click', () => Router.go('propertyDetail', { id: b.dataset.openProp })));
+  document.querySelectorAll('[data-book-rev]').forEach(b => b.addEventListener('click', () => openAppointmentForm({ propertyId: b.dataset.bookRev, type: 'Property review' })));
+};
+
+// Search results
+Views.search = function({ q }) {
+  const term = (q || '').toLowerCase();
+  const props = Store.state.properties.filter(p => `${p.address} ${p.town||''} ${p.postcode||''} ${p.type||''}`.toLowerCase().includes(term));
+  const buyers = Store.state.buyers.filter(b => `${b.fullName} ${b.email||''} ${b.mobile||''} ${(b.criteria?.locations||[]).join(' ')}`.toLowerCase().includes(term));
+  document.getElementById('view-root').innerHTML = `
+    <div class="page-head"><div><h1>Search</h1><div class="page-sub">Results for “${escape(q)}”</div></div></div>
+    <div class="card"><h3>Properties (${props.length})</h3>${props.length===0?'<div class="muted">No matches.</div>':`<div class="prop-grid">${props.map(propertyCard).join('')}</div>`}</div>
+    <div class="card" style="margin-top:14px"><h3>Buyers (${buyers.length})</h3>
+      ${buyers.length===0?'<div class="muted">No matches.</div>':
+        `<div class="list">${buyers.map(b=>`<div class="list-item" data-buyer="${b.id}" style="cursor:pointer"><div class="grow"><strong>${escape(b.fullName)}</strong><div class="meta">${escape(b.email||'')}${b.mobile?' · '+escape(b.mobile):''}</div></div><span class="pill pill-mute">${escape(b.position||'')}</span></div>`).join('')}</div>`}
+    </div>
+  `;
+  document.querySelectorAll('[data-property]').forEach(el => el.addEventListener('click', () => Router.go('propertyDetail', { id: el.dataset.property })));
+  document.querySelectorAll('[data-buyer]').forEach(el => el.addEventListener('click', () => Router.go('buyerDetail', { id: el.dataset.buyer })));
+};
+
+// ---------- Forms ----------
+function openPropertyForm(existing) {
+  const p = existing || { id: null, status: 'live', createdAt: todayISO(), listedAt: todayISO() };
+  Modal.open(existing ? 'Edit property' : 'Add new property', `
+    <form id="prop-form" class="form">
+      <div class="form-grid-2">
+        <div class="form-row"><label>Address</label><input name="address" required value="${escape(p.address||'')}"></div>
+        <div class="form-row"><label>Town / City</label><input name="town" value="${escape(p.town||'')}"></div>
+      </div>
+      <div class="form-grid-3">
+        <div class="form-row"><label>Postcode</label><input name="postcode" value="${escape(p.postcode||'')}"></div>
+        <div class="form-row"><label>Status</label><select name="status">${['live','sstc','sold','withdrawn','for-rent','let','draft'].map(s=>`<option value="${s}" ${p.status===s?'selected':''}>${STATUS_LABELS[s]}</option>`).join('')}</select></div>
+        <div class="form-row"><label>Listed on</label><input type="date" name="listedAt" value="${inputDateValue(p.listedAt)}"></div>
+      </div>
+      <div class="form-grid-3">
+        <div class="form-row"><label>Property type</label><select name="type">${PROPERTY_TYPES.map(t=>`<option ${p.type===t?'selected':''}>${t}</option>`).join('')}</select></div>
+        <div class="form-row"><label>Bedrooms</label><input type="number" min="0" name="bedrooms" value="${p.bedrooms||0}"></div>
+        <div class="form-row"><label>Bathrooms</label><input type="number" min="0" name="bathrooms" value="${p.bathrooms||0}"></div>
+      </div>
+      <div class="form-grid-3">
+        <div class="form-row"><label>Price (£) ${p.status==='for-rent'||p.status==='let'?'(pcm)':''}</label><input type="number" min="0" name="price" value="${p.price||''}"></div>
+        <div class="form-row"><label>Tenure</label><select name="tenure"><option></option>${['Freehold','Leasehold','Share of freehold','Commonhold','N/A'].map(t=>`<option ${p.tenure===t?'selected':''}>${t}</option>`).join('')}</select></div>
+        <div class="form-row"><label>EPC rating</label><select name="epc"><option></option>${['A','B','C','D','E','F','G'].map(t=>`<option ${p.epc===t?'selected':''}>${t}</option>`).join('')}</select></div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-row"><label>Vendor / Landlord name</label><input name="vendorName" value="${escape(p.vendorName||'')}"></div>
+        <div class="form-row"><label>Vendor phone</label><input name="vendorPhone" value="${escape(p.vendorPhone||'')}"></div>
+      </div>
+      <div class="form-row"><label>Description</label><textarea name="description">${escape(p.description||'')}</textarea></div>
+      <div class="form-actions">
+        ${existing ? `<button type="button" class="btn danger" id="delete-prop">Delete</button>` : ''}
+        <button type="button" class="btn" id="cancel-prop">Cancel</button>
+        <button type="submit" class="btn btn-primary">${existing?'Save':'Add property'}</button>
+      </div>
+    </form>
+  `);
+
+  document.getElementById('cancel-prop').addEventListener('click', Modal.close);
+  if (existing) document.getElementById('delete-prop').addEventListener('click', () => {
+    if (!confirm('Delete this property? This cannot be undone.')) return;
+    Store.state.properties = Store.state.properties.filter(x => x.id !== p.id);
+    Store.state.activity = Store.state.activity.filter(x => x.propertyId !== p.id);
+    Store.state.appointments = Store.state.appointments.filter(x => x.propertyId !== p.id);
+    Store.state.matchHistory = Store.state.matchHistory.filter(x => x.propertyId !== p.id);
+    Store.state.reviews = Store.state.reviews.filter(x => x.propertyId !== p.id);
+    Store.save(); Modal.close(); Router.go('properties', { status:'live' }); toast('Property deleted.', 'warn');
   });
 
-  /* ------------------------------------------------------------------
-     Custom cursor
-     ------------------------------------------------------------------ */
-  const cursor = document.getElementById('cursor');
-  const cursorRing = document.getElementById('cursorRing');
-  const fineHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-
-  if (fineHover && cursor && cursorRing) {
-    let mx = -100, my = -100, rx = -100, ry = -100;
-    document.addEventListener('mousemove', (e) => {
-      mx = e.clientX; my = e.clientY;
-      cursor.style.left = mx + 'px';
-      cursor.style.top = my + 'px';
-    });
-    const animate = () => {
-      rx += (mx - rx) * 0.18;
-      ry += (my - ry) * 0.18;
-      cursorRing.style.left = rx + 'px';
-      cursorRing.style.top = ry + 'px';
-      requestAnimationFrame(animate);
+  document.getElementById('prop-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const isNew = !p.id;
+    const data = {
+      id: p.id || uid(),
+      address: f.get('address').trim(),
+      town: f.get('town').trim(),
+      postcode: f.get('postcode').trim().toUpperCase(),
+      status: f.get('status'),
+      type: f.get('type'),
+      bedrooms: +f.get('bedrooms') || 0,
+      bathrooms: +f.get('bathrooms') || 0,
+      price: +f.get('price') || 0,
+      tenure: f.get('tenure'),
+      epc: f.get('epc'),
+      vendorName: f.get('vendorName').trim(),
+      vendorPhone: f.get('vendorPhone').trim(),
+      description: f.get('description').trim(),
+      listedAt: f.get('listedAt') ? new Date(f.get('listedAt')).toISOString() : (p.listedAt || todayISO()),
+      createdAt: p.createdAt || todayISO(),
     };
-    animate();
+    if (isNew) Store.state.properties.push(data);
+    else Object.assign(Store.state.properties.find(x=>x.id===p.id), data);
+    Store.save();
+    let sentMsg = '';
+    if ((data.status === 'live' || data.status === 'for-rent')) {
+      const n = autoSendMatches(data);
+      if (n) sentMsg = ` Sent to ${n} matched buyer${n>1?'s':''}.`;
+    }
+    Modal.close();
+    toast((isNew?'Property added.':'Property saved.') + sentMsg, 'good');
+    Router.go('propertyDetail', { id: data.id });
+  });
+}
 
-    const hoverables = 'a, button, .size-option, .filter, .gallery-item, summary, label, [data-magnetic]';
-    document.addEventListener('mouseover', (e) => {
-      if (e.target.closest(hoverables)) document.body.classList.add('cursor-hover');
-    });
-    document.addEventListener('mouseout', (e) => {
-      if (e.target.closest(hoverables)) document.body.classList.remove('cursor-hover');
-    });
-  }
+function openBuyerForm(existing) {
+  const b = existing || { id: null, createdAt: todayISO(), criteria: {} };
+  const c = b.criteria || {};
+  Modal.open(existing?'Edit buyer':'Register buyer', `
+    <form id="buyer-form" class="form">
+      <div class="form-grid-2">
+        <div class="form-row"><label>Full name</label><input name="fullName" required value="${escape(b.fullName||'')}"></div>
+        <div class="form-row"><label>Mobile</label><input name="mobile" required value="${escape(b.mobile||'')}"></div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-row"><label>Email</label><input type="email" name="email" required value="${escape(b.email||'')}"></div>
+        <div class="form-row"><label>Address</label><input name="address" value="${escape(b.address||'')}"></div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-row"><label>Buying position</label><select name="position">${BUYER_POSITIONS.map(p=>`<option ${b.position===p?'selected':''}>${p}</option>`).join('')}</select></div>
+        <div class="form-row"><label>Notes</label><input name="notes" value="${escape(b.notes||'')}"></div>
+      </div>
 
-  /* ------------------------------------------------------------------
-     Magnetic buttons
-     ------------------------------------------------------------------ */
-  if (fineHover && !reduceMotion) {
-    document.querySelectorAll('[data-magnetic]').forEach((btn) => {
-      btn.addEventListener('mousemove', (e) => {
-        const rect = btn.getBoundingClientRect();
-        const dx = (e.clientX - (rect.left + rect.width / 2)) * 0.18;
-        const dy = (e.clientY - (rect.top + rect.height / 2)) * 0.18;
-        btn.style.transform = `translate(${dx}px, ${dy}px)`;
-      });
-      btn.addEventListener('mouseleave', () => {
-        btn.style.transform = '';
-      });
-    });
-  }
+      <div class="section-title">Buying criteria</div>
+      <div class="form-grid-3">
+        <div class="form-row"><label>Min budget (£)</label><input type="number" name="minBudget" value="${c.minBudget||''}"></div>
+        <div class="form-row"><label>Max budget (£)</label><input type="number" name="maxBudget" value="${c.maxBudget||''}"></div>
+        <div class="form-row"><label>Min bedrooms</label><input type="number" min="0" name="minBeds" value="${c.minBeds||''}"></div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-row"><label>Property types (comma separated, leave blank for any)</label>
+          <input name="propertyTypes" value="${escape((c.propertyTypes||[]).join(', '))}" placeholder="e.g. Detached, Semi-detached, Bungalow"></div>
+        <div class="form-row"><label>Locations / postcodes (comma separated)</label>
+          <input name="locations" value="${escape((c.locations||[]).join(', '))}" placeholder="e.g. SW18, Wimbledon, Putney"></div>
+      </div>
 
-  /* ------------------------------------------------------------------
-     Scroll progress + nav style
-     ------------------------------------------------------------------ */
-  const progress = document.getElementById('scrollProgress');
-  const nav = document.getElementById('nav');
-  const onScroll = () => {
-    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-    const scrolled = docHeight > 0 ? (window.scrollY / docHeight) * 100 : 0;
-    if (progress) progress.style.width = scrolled + '%';
-    if (nav) nav.classList.toggle('is-scrolled', window.scrollY > 24);
-  };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
+      <div class="form-actions">
+        ${existing ? `<button type="button" class="btn danger" id="delete-buyer">Delete</button>` : ''}
+        <button type="button" class="btn" id="cancel-buyer">Cancel</button>
+        <button type="submit" class="btn btn-primary">${existing?'Save':'Register'}</button>
+      </div>
+    </form>
+  `);
 
-  /* ------------------------------------------------------------------
-     Mobile nav
-     ------------------------------------------------------------------ */
-  const navToggle = document.getElementById('navToggle');
-  const navLinks = document.getElementById('navLinks');
-  if (navToggle && navLinks) {
-    navToggle.addEventListener('click', () => {
-      const open = navLinks.classList.toggle('is-open');
-      navToggle.setAttribute('aria-expanded', String(open));
-    });
-    navLinks.querySelectorAll('a').forEach((a) =>
-      a.addEventListener('click', () => {
-        navLinks.classList.remove('is-open');
-        navToggle.setAttribute('aria-expanded', 'false');
-      })
-    );
-  }
-
-  /* ------------------------------------------------------------------
-     Gallery filters
-     ------------------------------------------------------------------ */
-  const filterEls = document.querySelectorAll('.filter');
-  filterEls.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      filterEls.forEach((b) => {
-        b.classList.remove('is-active');
-        b.setAttribute('aria-selected', 'false');
-      });
-      btn.classList.add('is-active');
-      btn.setAttribute('aria-selected', 'true');
-      const filter = btn.dataset.filter;
-      document.querySelectorAll('.gallery-item').forEach((item) => {
-        const match = filter === 'all' || item.dataset.category === filter;
-        item.classList.toggle('is-hidden', !match);
-      });
-    });
+  document.getElementById('cancel-buyer').addEventListener('click', Modal.close);
+  if (existing) document.getElementById('delete-buyer').addEventListener('click', () => {
+    if (!confirm('Delete this buyer and all their documents?')) return;
+    Store.state.buyers = Store.state.buyers.filter(x=>x.id!==b.id);
+    Store.state.appointments = Store.state.appointments.filter(x=>x.buyerId!==b.id);
+    Store.state.matchHistory = Store.state.matchHistory.filter(x=>x.buyerId!==b.id);
+    Store.save(); Modal.close(); Router.go('buyers'); toast('Buyer deleted.', 'warn');
   });
 
-  /* ------------------------------------------------------------------
-     Lightbox
-     ------------------------------------------------------------------ */
-  const lightbox = document.getElementById('lightbox');
-  const lbArt = document.getElementById('lightboxArt');
-  const lbTitle = document.getElementById('lightboxTitle');
-  const lbCat = document.getElementById('lightboxCat');
-  const lbClose = document.getElementById('lightboxClose');
-  const lbPrev = document.getElementById('lightboxPrev');
-  const lbNext = document.getElementById('lightboxNext');
-  let currentIdx = 0;
+  document.getElementById('buyer-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const isNew = !b.id;
+    const data = {
+      id: b.id || uid(),
+      fullName: f.get('fullName').trim(),
+      mobile: f.get('mobile').trim(),
+      email: f.get('email').trim(),
+      address: f.get('address').trim(),
+      position: f.get('position'),
+      notes: f.get('notes').trim(),
+      criteria: {
+        minBudget: f.get('minBudget') ? +f.get('minBudget') : null,
+        maxBudget: f.get('maxBudget') ? +f.get('maxBudget') : null,
+        minBeds: f.get('minBeds') ? +f.get('minBeds') : null,
+        propertyTypes: f.get('propertyTypes').split(',').map(s=>s.trim()).filter(Boolean),
+        locations: f.get('locations').split(',').map(s=>s.trim()).filter(Boolean),
+      },
+      documents: b.documents || [],
+      createdAt: b.createdAt || todayISO(),
+    };
+    if (isNew) Store.state.buyers.push(data);
+    else Object.assign(Store.state.buyers.find(x=>x.id===b.id), data);
+    Store.save();
 
-  const openLightbox = (idx) => {
-    currentIdx = idx;
-    const d = designs[idx];
-    if (!d) return;
-    lbArt.innerHTML = d.svg;
-    lbTitle.textContent = d.title;
-    lbCat.textContent = d.categoryLabel;
-    lightbox.classList.add('is-open');
-    lightbox.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
-  };
-  const closeLightbox = () => {
-    lightbox.classList.remove('is-open');
-    lightbox.setAttribute('aria-hidden', 'true');
-    document.body.style.overflow = '';
-  };
-  const stepLightbox = (dir) => {
-    let next = currentIdx;
-    for (let i = 0; i < designs.length; i++) {
-      next = (next + dir + designs.length) % designs.length;
-      // Skip filtered-out items
-      const item = document.querySelector(`.gallery-item[data-index="${next}"]`);
-      if (item && !item.classList.contains('is-hidden')) {
-        openLightbox(next);
-        return;
+    // immediate match send to new buyer
+    let sent = 0;
+    if (isNew) {
+      const ms = matchesForBuyer(data, 65);
+      for (const m of ms) {
+        Store.state.matchHistory.push({ id: uid(), propertyId: m.property.id, buyerId: data.id, when: todayISO(), score: m.score });
+        Store.state.activity.push({ id: uid(), propertyId: m.property.id, kind: 'auto-match', when: todayISO(), note: `Sent to ${data.fullName} on registration (${m.score}% match)` });
+        sent++;
+      }
+      Store.save();
+    }
+    Modal.close();
+    toast(isNew ? `Buyer registered.${sent?` Sent ${sent} matching properties.`:''}` : 'Buyer saved.', 'good');
+    Router.go('buyerDetail', { id: data.id });
+  });
+}
+
+function openAppointmentForm(existing) {
+  const a = existing && existing.id ? existing : { id: null, type: existing?.type || 'Viewing', when: existing?.when || new Date(Date.now()+86400000).toISOString(), status:'scheduled', propertyId: existing?.propertyId || '', buyerId: existing?.buyerId || '' };
+  Modal.open(existing && existing.id?'Edit appointment':'Book appointment', `
+    <form id="appt-form" class="form">
+      <div class="form-grid-2">
+        <div class="form-row"><label>Type</label><select name="type">${APPT_TYPES.map(t=>`<option ${a.type===t?'selected':''}>${t}</option>`).join('')}</select></div>
+        <div class="form-row"><label>When</label><input type="datetime-local" name="when" required value="${inputDateTimeValue(a.when)}"></div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-row"><label>Property</label>
+          <select name="propertyId"><option value="">— Select property —</option>
+            ${Store.state.properties.map(p=>`<option value="${p.id}" ${a.propertyId===p.id?'selected':''}>${escape(p.address)} (${STATUS_LABELS[p.status]||p.status})</option>`).join('')}
+          </select></div>
+        <div class="form-row"><label>Buyer / Contact</label>
+          <select name="buyerId"><option value="">— Select buyer —</option>
+            ${Store.state.buyers.map(b=>`<option value="${b.id}" ${a.buyerId===b.id?'selected':''}>${escape(b.fullName)}</option>`).join('')}
+          </select></div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-row"><label>Location (if no property)</label><input name="location" value="${escape(a.location||'')}"></div>
+        <div class="form-row"><label>Contact name (if no buyer)</label><input name="contactName" value="${escape(a.contactName||'')}"></div>
+      </div>
+      <div class="form-row"><label>Notes</label><textarea name="notes">${escape(a.notes||'')}</textarea></div>
+      <div class="form-grid-2">
+        <div class="form-row"><label>Status</label>
+          <select name="status">${['scheduled','completed','cancelled','no-show'].map(s=>`<option ${a.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
+        <div class="form-row"><label>Duration (mins)</label><input type="number" name="duration" value="${a.duration||30}"></div>
+      </div>
+      <div class="form-actions">
+        ${existing && existing.id ? `<button type="button" class="btn danger" id="delete-appt">Delete</button>` : ''}
+        <button type="button" class="btn" id="cancel-appt">Cancel</button>
+        <button type="submit" class="btn btn-primary">${existing && existing.id?'Save':'Book'}</button>
+      </div>
+    </form>
+  `);
+
+  document.getElementById('cancel-appt').addEventListener('click', Modal.close);
+  if (existing && existing.id) document.getElementById('delete-appt').addEventListener('click', () => {
+    Store.state.appointments = Store.state.appointments.filter(x => x.id !== a.id);
+    Store.save(); Modal.close(); toast('Appointment deleted.', 'warn'); Router.go(Router.current.view, Router.current.params);
+  });
+
+  document.getElementById('appt-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const data = {
+      id: a.id || uid(),
+      type: f.get('type'),
+      when: new Date(f.get('when')).toISOString(),
+      propertyId: f.get('propertyId') || null,
+      buyerId: f.get('buyerId') || null,
+      location: f.get('location').trim(),
+      contactName: f.get('contactName').trim(),
+      notes: f.get('notes').trim(),
+      status: f.get('status'),
+      duration: +f.get('duration') || 30,
+    };
+    if (a.id) Object.assign(Store.state.appointments.find(x=>x.id===a.id), data);
+    else Store.state.appointments.push(data);
+
+    // log activity if a viewing for a property
+    if (data.propertyId && (data.type === 'Viewing' || data.type === 'Second viewing')) {
+      Store.state.activity.push({
+        id: uid(), propertyId: data.propertyId, kind: 'viewing', when: data.when,
+        note: `${data.type} booked${data.buyerId?` with ${Store.state.buyers.find(b=>b.id===data.buyerId)?.fullName||''}`:''}`
+      });
+    }
+    Store.save(); Modal.close(); toast('Appointment saved.', 'good');
+    Router.go(Router.current.view, Router.current.params);
+  });
+}
+
+function openActivityForm(p) {
+  Modal.open(`Log activity — ${p.address}`, `
+    <form id="act-form" class="form">
+      <div class="form-grid-2">
+        <div class="form-row"><label>Type</label><select name="kind">
+          <option value="web-view">Web view</option>
+          <option value="enquiry">Enquiry</option>
+          <option value="viewing">Viewing</option>
+          <option value="offer">Offer</option>
+          <option value="note">Note</option>
+        </select></div>
+        <div class="form-row"><label>When</label><input type="datetime-local" name="when" value="${inputDateTimeValue(todayISO())}"></div>
+      </div>
+      <div class="form-row"><label>Note</label><textarea name="note"></textarea></div>
+      <div class="form-actions">
+        <button type="button" class="btn" id="cancel-act">Cancel</button>
+        <button type="submit" class="btn btn-primary">Log</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('cancel-act').addEventListener('click', Modal.close);
+  document.getElementById('act-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    Store.state.activity.push({
+      id: uid(), propertyId: p.id, kind: f.get('kind'),
+      when: new Date(f.get('when')).toISOString(), note: f.get('note').trim()
+    });
+    Store.save(); Modal.close(); toast('Activity logged.', 'good');
+    Router.go('propertyDetail', { id: p.id });
+  });
+}
+
+// ---------- Demo data ----------
+function seedDemo() {
+  if (!confirm('Replace current data with demo data?')) return;
+  const now = Date.now();
+  const day = 86400000;
+  Store.state = defaultState();
+  const props = [
+    { address:'14 Linden Avenue', town:'Wimbledon', postcode:'SW19 7QR', status:'live', type:'Semi-detached', bedrooms:4, bathrooms:2, price:875000, tenure:'Freehold', epc:'C', vendorName:'Mr & Mrs Hughes', vendorPhone:'07700 900111', description:'Bright four-bed family home with south-facing garden, close to the village.', listedAt: new Date(now - 28*day).toISOString() },
+    { address:'Flat 3, 22 Riverside Court', town:'Putney', postcode:'SW15 1LB', status:'live', type:'Apartment', bedrooms:2, bathrooms:2, price:599950, tenure:'Leasehold', epc:'B', vendorName:'Ms K Patel', vendorPhone:'07700 900222', description:'Modern riverside apartment with concierge and gym.', listedAt: new Date(now - 4*day).toISOString() },
+    { address:'7 Old Kent Cottages', town:'Greenwich', postcode:'SE10 8DT', status:'live', type:'Cottage', bedrooms:3, bathrooms:1, price:725000, tenure:'Freehold', epc:'D', vendorName:'Estate of M. Brown', vendorPhone:'020 7946 0001', description:'Period cottage with original features, set back from the road.', listedAt: new Date(now - 65*day).toISOString() },
+    { address:'29 The Grove', town:'Wimbledon', postcode:'SW19 4DR', status:'sold', type:'Detached', bedrooms:5, bathrooms:3, price:1450000, tenure:'Freehold', epc:'C', vendorName:'Mr P Larsson', listedAt: new Date(now - 95*day).toISOString(), soldAt: new Date(now - 12*day).toISOString() },
+    { address:'12 Mill Lane', town:'Putney', postcode:'SW15 4AS', status:'sold', type:'Terraced', bedrooms:3, bathrooms:2, price:820000, tenure:'Freehold', epc:'D', vendorName:'Ms J Doyle', listedAt: new Date(now - 110*day).toISOString(), soldAt: new Date(now - 30*day).toISOString() },
+    { address:'Flat 6, 18 High Street', town:'Wimbledon', postcode:'SW19 5BA', status:'for-rent', type:'Apartment', bedrooms:1, bathrooms:1, price:1850, tenure:'Leasehold', epc:'B', vendorName:'Mrs L Chen (LL)', vendorPhone:'07700 900333', description:'One-bed central Wimbledon flat, available unfurnished.', listedAt: new Date(now - 16*day).toISOString() },
+    { address:'8 Park Road', town:'Putney', postcode:'SW15 6AG', status:'for-rent', type:'Maisonette', bedrooms:2, bathrooms:1, price:2350, tenure:'Leasehold', epc:'C', vendorName:'Putney Lettings Ltd', vendorPhone:'020 7946 0123', description:'Two-bed maisonette over two floors with private patio.', listedAt: new Date(now - 35*day).toISOString() },
+    { address:'4 Maple Close', town:'Greenwich', postcode:'SE10 9LB', status:'let', type:'Terraced', bedrooms:3, bathrooms:1, price:2700, tenure:'Freehold', epc:'D', listedAt: new Date(now - 80*day).toISOString(), letAt: new Date(now - 5*day).toISOString() },
+  ].map(p => ({ id: uid(), createdAt: p.listedAt, ...p }));
+  Store.state.properties = props;
+
+  const buyers = [
+    { fullName:'Sarah Whitfield', mobile:'07700 900401', email:'sarah.w@example.com', address:'5 Kingsway, London W2 6BD', position:'Mortgage approved', notes:'Looking to move before September.', criteria:{ minBudget:600000, maxBudget:900000, minBeds:3, propertyTypes:['Semi-detached','Detached','Terraced'], locations:['Wimbledon','SW19','Putney'] } },
+    { fullName:'David Patel', mobile:'07700 900402', email:'d.patel@example.com', address:'12 Cromwell Rd, SW7 4DT', position:'Cash buyer', notes:'Investor, prefers turnkey condition.', criteria:{ minBudget:400000, maxBudget:700000, minBeds:1, propertyTypes:['Apartment','Maisonette'], locations:['Putney','Greenwich','SE10','SW15'] } },
+    { fullName:'Emma & Joe Larkin', mobile:'07700 900403', email:'larkin.family@example.com', address:'6 Larch Avenue, SW18 5RN', position:'Property to sell - sold STC', notes:'First time movers — needs garden and good schools.', criteria:{ minBudget:700000, maxBudget:950000, minBeds:4, propertyTypes:['Semi-detached','Detached'], locations:['Wimbledon','SW19'] } },
+    { fullName:'Anita Roe', mobile:'07700 900404', email:'anita.roe@example.com', address:'18 Putney Hill, SW15 6BX', position:'Tenant looking', notes:'Prefers unfurnished, ASAP.', criteria:{ minBudget:1500, maxBudget:2200, minBeds:1, propertyTypes:['Apartment','Maisonette'], locations:['Wimbledon','Putney','SW19','SW15'] } },
+    { fullName:'Michael O’Donnell', mobile:'07700 900405', email:'m.odonnell@example.com', address:'42 Heath Road, SE10 8RB', position:'First time buyer', notes:'Mortgage agreed in principle £450k.', criteria:{ minBudget:350000, maxBudget:475000, minBeds:2, propertyTypes:['Apartment','Maisonette','Terraced'], locations:['Greenwich','SE10'] } },
+  ].map(b => ({ id: uid(), createdAt: new Date(now - 40*day + Math.random()*30*day).toISOString(), documents:[], ...b }));
+  Store.state.buyers = buyers;
+
+  // Generate match history & activity for live/for-rent properties
+  for (const p of props) {
+    if (p.status === 'live' || p.status === 'for-rent') {
+      autoSendMatches(p);
+      // simulate web views & enquiries
+      const baseEvents = p.address.includes('Old Kent') ? 1 : (p.address.includes('Riverside') ? 9 : 5);
+      for (let i=0;i<baseEvents;i++) {
+        const offset = Math.random() * 14 * day;
+        Store.state.activity.push({
+          id: uid(), propertyId: p.id,
+          kind: Math.random()<0.7 ? 'web-view' : (Math.random()<0.6?'enquiry':'viewing'),
+          when: new Date(now - offset).toISOString(),
+          note: 'Imported from portal feed (demo)'
+        });
       }
     }
-  };
+  }
 
-  if (galleryEl) {
-    galleryEl.addEventListener('click', (e) => {
-      const item = e.target.closest('.gallery-item');
-      if (item) openLightbox(parseInt(item.dataset.index, 10));
-    });
-  }
-  if (lbClose) lbClose.addEventListener('click', closeLightbox);
-  if (lbPrev) lbPrev.addEventListener('click', () => stepLightbox(-1));
-  if (lbNext) lbNext.addEventListener('click', () => stepLightbox(1));
-  if (lightbox) {
-    lightbox.addEventListener('click', (e) => {
-      if (e.target === lightbox) closeLightbox();
-    });
-  }
-  document.addEventListener('keydown', (e) => {
-    if (!lightbox.classList.contains('is-open')) return;
-    if (e.key === 'Escape') closeLightbox();
-    if (e.key === 'ArrowRight') stepLightbox(1);
-    if (e.key === 'ArrowLeft') stepLightbox(-1);
+  // Sample appointments
+  const today = new Date(); today.setHours(0,0,0,0);
+  const sched = (offsetDays, hour, mins, type, propIdx, buyerIdx) => ({
+    id: uid(), type, when: new Date(today.getTime() + offsetDays*day + hour*3600000 + mins*60000).toISOString(),
+    propertyId: propIdx != null ? props[propIdx].id : null,
+    buyerId: buyerIdx != null ? buyers[buyerIdx].id : null,
+    status: offsetDays < 0 ? 'completed' : 'scheduled', duration: 30, location:'', contactName:'', notes:''
   });
+  Store.state.appointments = [
+    sched(0, 10, 0, 'Viewing', 0, 0),
+    sched(0, 14, 30, 'Valuation', null, null),
+    sched(1, 11, 0, 'Viewing', 1, 1),
+    sched(2, 16, 0, 'Take-on', 2, null),
+    sched(3, 9, 30, 'Viewing', 5, 3),
+    sched(-2, 10, 0, 'Viewing', 0, 2),
+    sched(7, 13, 0, 'Property review', 2, null),
+  ];
 
-  /* ------------------------------------------------------------------
-     Pricing tier prefill / size selector sync
-     ------------------------------------------------------------------ */
-  const sizeOptions = document.getElementById('sizeOptions');
-  const setSelectedSize = (value) => {
-    if (!sizeOptions) return;
-    sizeOptions.querySelectorAll('.size-option').forEach((opt) => {
-      const input = opt.querySelector('input');
-      const isMatch = input.value === value;
-      input.checked = isMatch;
-      opt.classList.toggle('is-selected', isMatch);
-    });
-  };
-  if (sizeOptions) {
-    sizeOptions.addEventListener('change', (e) => {
-      if (e.target.matches('input[name="size"]')) setSelectedSize(e.target.value);
-    });
-    sizeOptions.querySelectorAll('.size-option').forEach((opt) => {
-      opt.addEventListener('click', () => {
-        const input = opt.querySelector('input');
-        if (input) setSelectedSize(input.value);
-      });
-    });
-  }
+  ensureReviewsForOverdue();
+  Store.save();
+  toast('Demo data loaded.', 'good');
+  Router.go('dashboard');
+}
 
-  document.querySelectorAll('[data-prefill]').forEach((el) => {
-    el.addEventListener('click', () => {
-      const value = el.dataset.prefill;
-      if (value) setSelectedSize(value);
+// ---------- Init ----------
+function init() {
+  Store.load();
+
+  // Sidebar nav
+  document.querySelectorAll('.nav-item').forEach(b => {
+    b.addEventListener('click', () => {
+      Router.go(b.dataset.view, b.dataset.status ? { status: b.dataset.status } : {});
     });
   });
 
-  /* ------------------------------------------------------------------
-     Brief character counter
-     ------------------------------------------------------------------ */
-  const briefEl = document.getElementById('brief');
-  const briefCount = document.getElementById('briefCount');
-  if (briefEl && briefCount) {
-    const MAX = 600;
-    briefEl.setAttribute('maxlength', String(MAX));
-    briefEl.addEventListener('input', () => {
-      briefCount.textContent = String(briefEl.value.length);
-    });
+  // Top bar buttons
+  document.getElementById('quick-add-property').addEventListener('click', () => openPropertyForm());
+  document.getElementById('quick-add-buyer').addEventListener('click', () => openBuyerForm());
+  document.getElementById('quick-add-appointment').addEventListener('click', () => openAppointmentForm({}));
+
+  // Search
+  const search = document.getElementById('global-search');
+  let st;
+  search.addEventListener('input', () => {
+    clearTimeout(st);
+    st = setTimeout(() => {
+      const q = search.value.trim();
+      if (q.length === 0) Router.go('dashboard');
+      else Router.go('search', { q });
+    }, 250);
+  });
+
+  // Modal close
+  document.getElementById('modal-close').addEventListener('click', Modal.close);
+  document.getElementById('modal').addEventListener('click', e => { if (e.target.id==='modal') Modal.close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') Modal.close(); });
+
+  // Footer actions
+  document.getElementById('seed-btn').addEventListener('click', seedDemo);
+  document.getElementById('reset-btn').addEventListener('click', () => {
+    if (!confirm('Reset all data? This cannot be undone.')) return;
+    Store.reset(); toast('All data cleared.', 'warn'); Router.go('dashboard');
+  });
+
+  // First-run welcome with demo offer
+  if (Store.state.properties.length === 0 && Store.state.buyers.length === 0) {
+    setTimeout(() => toast('Welcome — click “Load demo data” in the sidebar to explore the system.', ''), 400);
   }
 
-  /* ------------------------------------------------------------------
-     Form validation + submission (no backend; demo only)
-     ------------------------------------------------------------------ */
-  const form = document.getElementById('commissionForm');
-  const formStatus = document.getElementById('formStatus');
+  ensureReviewsForOverdue();
+  Router.go('dashboard');
+}
 
-  const validators = {
-    name: (v) => v.trim().length >= 2 || 'Please share your name.',
-    email: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) || 'A valid email, please.',
-    brief: (v) => v.trim().length >= 12 || 'A few more words about the piece would help.',
-  };
-
-  const showError = (name, message) => {
-    const errEl = form.querySelector(`.field-error[data-for="${name}"]`);
-    const fieldEl = form.querySelector(`#${name}`)?.closest('.field');
-    if (errEl) errEl.textContent = message || '';
-    if (fieldEl) fieldEl.classList.toggle('is-invalid', Boolean(message));
-  };
-
-  if (form) {
-    ['name', 'email', 'brief'].forEach((name) => {
-      const el = form.querySelector(`#${name}`);
-      if (!el) return;
-      el.addEventListener('blur', () => {
-        const result = validators[name](el.value);
-        showError(name, result === true ? '' : result);
-      });
-    });
-
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      let firstError = null;
-
-      ['name', 'email', 'brief'].forEach((name) => {
-        const el = form.querySelector(`#${name}`);
-        if (!el) return;
-        const result = validators[name](el.value);
-        if (result !== true) {
-          showError(name, result);
-          if (!firstError) firstError = el;
-        } else {
-          showError(name, '');
-        }
-      });
-
-      const consent = form.querySelector('#consent');
-      if (consent && !consent.checked) {
-        formStatus.className = 'form-status is-error';
-        formStatus.textContent = 'Please confirm you understand designs are sold as artwork only.';
-        if (!firstError) firstError = consent;
-        firstError.focus();
-        return;
-      }
-
-      if (firstError) {
-        formStatus.className = 'form-status is-error';
-        formStatus.textContent = 'A few details are missing — see above.';
-        firstError.focus();
-        return;
-      }
-
-      formStatus.className = 'form-status is-success';
-      formStatus.textContent = 'Brief received. We’ll be in touch within two working days.';
-      form.reset();
-      if (briefCount) briefCount.textContent = '0';
-      setSelectedSize('Small');
-    });
-  }
-
-  /* ------------------------------------------------------------------
-     Newsletter (demo)
-     ------------------------------------------------------------------ */
-  const newsletter = document.getElementById('newsletter');
-  const newsletterStatus = document.getElementById('newsletterStatus');
-  if (newsletter) {
-    newsletter.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const input = newsletter.querySelector('input');
-      const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((input.value || '').trim());
-      if (!valid) {
-        newsletterStatus.textContent = 'Please enter a valid email address.';
-        return;
-      }
-      newsletterStatus.textContent = 'Thank you — letters in spring and autumn.';
-      newsletter.reset();
-    });
-  }
-
-  /* ------------------------------------------------------------------
-     Year
-     ------------------------------------------------------------------ */
-  const yearEl = document.getElementById('year');
-  if (yearEl) yearEl.textContent = String(new Date().getFullYear());
-})();
+document.addEventListener('DOMContentLoaded', init);
